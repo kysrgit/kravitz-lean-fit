@@ -41,6 +41,7 @@ export function syncCardNextActiveStep(cardEl) {
   cardEl.classList.toggle("is-card-complete", allDone);
 }
 
+// Alternatif hareket hap seçicisini üretir
 export function createAlternativesBoxHtml(variants, activeIndex = 0) {
   if (!variants || variants.length <= 1) return "";
 
@@ -65,7 +66,7 @@ export function createAlternativesBoxHtml(variants, activeIndex = 0) {
 
   return `
     <div class="alternatives-box">
-      <div class="alternatives-header">${lucideIcon("refresh-cw", { size: 15 })} <span>Yedek Oyuncular · Alternatifler (Makine Doluysa)</span></div>
+      <div class="alternatives-header">${lucideIcon("refresh-cw", { size: 14 })} <span>Alternatif Hareketler (Makine Doluysa)</span></div>
       <div class="alt-pills-row">${pillsHtml}</div>
       <div class="alt-reason-banner" ${activeVariant.whenToUse ? "" : "hidden"}>${reasonHtml}</div>
     </div>
@@ -234,6 +235,7 @@ export function createExerciseCardHtml(exercise, badgeText, initialVariantIndex 
   });
 
   const alternativesHtml = createAlternativesBoxHtml(variants, activeVariant.index);
+  const detailsLabel = variants.length > 1 ? "Form İpuçları &amp; Alternatifler" : "Form İpuçları";
 
   return `
     <article
@@ -268,13 +270,20 @@ export function createExerciseCardHtml(exercise, badgeText, initialVariantIndex 
               ${lucideIcon("play", { size: 12 })}
             </button>
           </div>
-          <p class="rest-strategy-note">${coreItem ? "21 core yap, kalan sürede dinlenerek çalışma setine toparlanmış gir (Schoenfeld ve ark., 2016)." : "Tam pasif dinlenme: ağır sete nefes ve gövde kilidin tam toparlanmış gir (Schoenfeld ve ark., 2016)."}</p>
+          <p class="rest-strategy-note">
+            ${
+              coreItem
+                ? "21× core yap, kalan sürede dinlenerek sonraki sete toparlanmış gir."
+                : "Tam pasif dinlenme: ağır sete nefes ve gövde kilidin tam toparlanmış gir."
+            }
+            <a href="#kaynaklar" class="card-source-link" data-open-sources>Kaynak ↗</a>
+          </p>
           <div class="pyramid-steps">${pyramidHtml}</div>
         </div>
 
         <details class="card-details">
           <summary class="card-details-summary">
-            <span>Form İpuçları &amp; Alternatifler</span>
+            <span>${detailsLabel}</span>
             ${lucideIcon("chevron-down", { size: 15 })}
           </summary>
           <div class="card-details-body">
@@ -296,7 +305,7 @@ export function createExerciseCardHtml(exercise, badgeText, initialVariantIndex 
               <span class="core-rest-kicker">Set Arası Aktif Dinlenme</span>
               <span class="core-rest-text">${escapeHtml(exercise.coreRestLabel)}</span>
             </div>
-            <span class="core-rest-action">Form &amp; Alternatifler ${lucideIcon("arrow-right", { size: 14 })}</span>
+            <span class="core-rest-action">Detay ${lucideIcon("arrow-right", { size: 14 })}</span>
           </button>
         `
             : `
@@ -343,7 +352,7 @@ export function createCoreCardHtml(core, initialVariantIndex = 0) {
     >
       ${stageHtml}
       <div class="card-body">
-        <div class="exercise-header">
+        <div class="exercise-header is-core-header">
           <div class="exercise-tags">
             <span class="tag-chip">${escapeHtml(activeVariant.primaryTag)}</span>
             <span class="tag-chip equipment">${escapeHtml(activeVariant.secondaryTag)}</span>
@@ -360,8 +369,7 @@ export function createCoreCardHtml(core, initialVariantIndex = 0) {
   `;
 }
 
-// Antrenman öncesi ısınma protokolü kutusunu üretir
-
+// Seçilen antrenman günü için okunaklı ve etkileşimli özet tablo üretir
 export function createDaySummaryTableHtml(
   day,
   { showDayHeader = false, showJumpBtn = false } = {}
@@ -478,10 +486,9 @@ export function createDaySummaryTableHtml(
         </div>
         <div class="summary-table-header-actions">
           <span class="meta-pill">${lucideIcon("clock", { size: 14 })} ${escapeHtml(day.duration)}</span>
-          <span class="meta-pill">${lucideIcon("calendar", { size: 14 })} ${escapeHtml(day.scheduleNote)}</span>
           ${
             showJumpBtn
-              ? `<button type="button" class="table-jump-btn" data-jump-day="${escapeHtml(day.id)}">Gün Kartlarını Aç →</button>`
+              ? `<button type="button" class="table-jump-btn" data-jump-day="${escapeHtml(day.id)}">Güne Git ${lucideIcon("arrow-right", { size: 14 })}</button>`
               : ""
           }
         </div>
@@ -521,8 +528,7 @@ export function createDaySummaryTableHtml(
   `;
 }
 
-// Antrenman günü görünümünü (Tablo + Hareket Kartları seçicisi ile) render eder
-
+// Kart üzerindeki aktif varyantı (Ana Hareket veya Alt 1 / Alt 2) kart DOM'una uygular
 export function applyVariantToCard(cardEl, variants, variantIndex) {
   const variant = variants[variantIndex] || variants[0];
   if (!variant) return;
@@ -645,5 +651,3 @@ export function applyVariantToCard(cardEl, variants, variantIndex) {
     btn.classList.toggle("active", Number(btn.dataset.variantIndex) === variant.index);
   });
 }
-
-// Kartlardaki Ön Açı / Yan Açı / Fotoğraf geçişlerini, alternatif seçicileri ve modal butonlarını bağlar

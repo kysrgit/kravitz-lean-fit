@@ -5,8 +5,8 @@
  * üçüncü taraf veya lisanssız medya dosyalarını kesinlikle önbelleğe almaz.
  */
 
-const SHELL_CACHE = "klf-shell-9fe40ab4";
-const DATA_CACHE = "klf-data-9fe40ab4";
+const SHELL_CACHE = "klf-shell-45b4f7d7";
+const DATA_CACHE = "klf-data-45b4f7d7";
 const MEDIA_CACHE = "klf-media-v1";
 
 const APP_SHELL_URLS = [
@@ -37,6 +37,7 @@ const APP_SHELL_URLS = [
   "./src/render/icons.js",
   "./src/render/cards.js",
   "./src/render/sections.js",
+  "./src/render/measurements.js",
   "./src/render/index.js",
   "./assets/noise.svg",
   "./assets/fonts/inter-latin.woff2",

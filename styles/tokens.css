@@ -118,10 +118,12 @@
   [data-day-theme="day-4"] {
     --day-accent: var(--day-4);
   }
-  [data-day-theme="core-guide"] {
+  [data-day-theme="core-guide"],
+  [data-day-theme="measurements"] {
     --day-accent: var(--set-core);
   }
   [data-day-theme="nutrition"],
+  [data-day-theme="guide"],
   [data-day-theme="summary"] {
     --day-accent: var(--volt);
   }

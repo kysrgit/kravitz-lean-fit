@@ -59,18 +59,152 @@
   }
 
   /* ==========================================================================
-     2. Beslenme Zaman Çizelgesi & Dairesel SVG Makro Göstergeleri
+     2. Beslenme Zaman Çizelgesi, Gün Tipi Geçişi & Dairesel SVG Makro Göstergeleri
      ========================================================================== */
+  .section-top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .section-top-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 680px;
+    min-width: 0;
+  }
+
+  .section-top-copy h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 3vw, 2.25rem);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: var(--text-1);
+  }
+
+  .section-top-copy p {
+    margin: 0;
+    font-size: var(--fs-14);
+    line-height: 1.5;
+  }
+
+  .section-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: var(--radius-cut);
+    border: 1px solid var(--accent-border);
+    background: var(--accent-wash);
+    color: var(--day-accent);
+    font-size: var(--fs-14);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out),
+      border-color var(--dur-micro) var(--ease-out);
+  }
+
+  .section-action-btn:hover {
+    background: var(--day-accent);
+    border-color: var(--day-accent);
+    color: var(--text-on-accent);
+  }
+
   .nutrition-layout {
     display: flex;
     flex-direction: column;
     gap: 20px;
   }
 
+  .nutrition-switch-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+  }
+
+  .segmented-control {
+    display: inline-grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    background: var(--stage-1);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-cut);
+  }
+
+  .segmented-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 42px;
+    padding: 8px 16px;
+    border-radius: var(--radius-cut);
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--fs-14);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out);
+  }
+
+  .segmented-btn:hover {
+    color: var(--text-1);
+  }
+
+  .segmented-btn.active {
+    background: var(--volt);
+    color: var(--text-on-accent);
+  }
+
+  .hydration-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 8px 14px;
+    border-radius: var(--radius-cut);
+    background: var(--core-wash);
+    border: 1px solid var(--core-border);
+    color: var(--text-1);
+    font-size: var(--fs-14);
+  }
+
+  .hydration-chip .icon {
+    color: var(--set-core);
+    flex-shrink: 0;
+  }
+
+  .hydration-chip strong {
+    color: var(--set-core);
+  }
+
   .macro-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
+    gap: 14px;
+  }
+
+  .macro-grid.is-four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .macro-card {
@@ -293,9 +427,401 @@
   }
 
   .meal-timeline-card {
-    border-top: 3px solid var(--volt);
+    border-top: 2px solid var(--volt);
     background:
       radial-gradient(80% 90% at 100% 0%, var(--volt-wash), transparent 65%), var(--stage-1);
+  }
+
+  .meal-timeline-card.is-rest-mode {
+    border-top-color: var(--set-core);
+    background:
+      radial-gradient(80% 90% at 100% 0%, var(--core-wash), transparent 65%), var(--stage-1);
+  }
+
+  .meal-macro-single {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 14px;
+    padding: 9px 12px;
+    border-radius: var(--radius-cut);
+    background: var(--void);
+    border: 1px solid var(--line-soft);
+    font-size: var(--fs-12);
+    font-weight: 600;
+    color: var(--text-2);
+  }
+
+  .meal-macro-single strong {
+    color: var(--volt);
+    font-size: var(--fs-14);
+  }
+
+  .meal-timeline-card.is-rest-mode .meal-macro-single strong {
+    color: var(--set-core);
+  }
+
+  /* Beslenme ek rehber akordeonları */
+  .guide-accordions-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  details.guide-accordion {
+    background: var(--stage-1);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sharp);
+  }
+
+  .guide-accordion-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: background-color var(--dur-micro) var(--ease-out);
+  }
+
+  .guide-accordion-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .guide-accordion-summary:hover {
+    background: var(--stage-2);
+  }
+
+  .guide-accordion-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--fs-14);
+    font-weight: 600;
+    color: var(--text-1);
+  }
+
+  .guide-accordion-title .icon {
+    color: var(--day-accent);
+  }
+
+  .accordion-chevron {
+    color: var(--text-2);
+    flex-shrink: 0;
+    transition:
+      transform var(--dur-transition) var(--ease-out),
+      color var(--dur-micro) var(--ease-out);
+  }
+
+  details.guide-accordion[open] .guide-accordion-summary {
+    border-bottom: 1px solid var(--line-hairline);
+  }
+
+  details.guide-accordion[open] .accordion-chevron {
+    transform: rotate(180deg);
+    color: var(--day-accent);
+  }
+
+  .guide-accordion-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .accordion-subcard {
+    padding: 14px;
+    background: var(--void);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-cut);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .accordion-subcard strong {
+    color: var(--text-1);
+    font-size: var(--fs-14);
+  }
+
+  .accordion-subcard p {
+    margin: 0;
+    font-size: var(--fs-14);
+    line-height: 1.5;
+  }
+
+  .accordion-footnote {
+    font-size: var(--fs-14);
+    line-height: 1.5;
+  }
+
+  /* ==========================================================================
+     2B. Rehber Sekmesi (4 Alt Sekme, Sistem Kuralları & Odaklı Hareket Arama)
+     ========================================================================== */
+  .guide-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .guide-subtabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .guide-subtab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 10px 12px;
+    border-radius: var(--radius-cut);
+    border: 1px solid var(--line);
+    background: var(--stage-1);
+    color: var(--text-2);
+    font-size: var(--fs-14);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      border-color var(--dur-micro) var(--ease-out),
+      background-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out);
+  }
+
+  .guide-subtab-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--text-1);
+  }
+
+  .guide-subtab-btn.active {
+    background: var(--day-accent);
+    border-color: var(--day-accent);
+    color: var(--text-on-accent);
+  }
+
+  .guide-subpanel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Kurallar & Kaynaklar içindeki 3 temel prensip kartları */
+  .guide-pillars-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .pillar-card {
+    background: var(--stage-1);
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--day-accent);
+    border-radius: var(--radius-sharp);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pillar-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .pillar-badge {
+    font-size: var(--fs-12);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--day-accent);
+  }
+
+  .pillar-index {
+    font-size: var(--fs-25);
+    color: var(--text-ghost);
+    line-height: 1;
+  }
+
+  .pillar-card h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-20);
+    text-transform: uppercase;
+    color: var(--text-1);
+    line-height: 1.1;
+  }
+
+  .pillar-card p {
+    margin: 0;
+    font-size: var(--fs-14);
+    color: var(--text-2);
+    line-height: 1.5;
+  }
+
+  .pillar-source-link {
+    display: inline-block;
+    margin-inline-start: 4px;
+    color: var(--day-accent);
+    font-size: var(--fs-12);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .pillar-source-link:hover {
+    text-decoration: underline;
+  }
+
+  .progression-intro {
+    margin-bottom: 12px;
+    font-size: var(--fs-14);
+  }
+
+  /* Hareket Ara alt sekmesi */
+  .guide-search-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    background: var(--stage-1);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sharp);
+  }
+
+  .guide-search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: var(--void);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-cut);
+    transition: border-color var(--dur-micro) var(--ease-out);
+  }
+
+  .guide-search-box:focus-within {
+    border-color: var(--volt);
+  }
+
+  .guide-search-icon {
+    position: absolute;
+    left: 14px;
+    color: var(--text-2);
+    pointer-events: none;
+  }
+
+  .guide-search-input {
+    width: 100%;
+    min-height: 50px;
+    padding: 10px 44px 10px 42px;
+    border: 0;
+    background: transparent;
+    color: var(--text-1);
+    font-size: var(--fs-16);
+  }
+
+  .guide-search-input:focus {
+    outline: none;
+  }
+
+  .guide-search-input::placeholder {
+    color: var(--text-ghost);
+  }
+
+  .guide-search-clear {
+    position: absolute;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-cut);
+    color: var(--text-2);
+    cursor: pointer;
+    transition:
+      background-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out);
+  }
+
+  .guide-search-clear:hover {
+    background: var(--stage-2);
+    color: var(--text-1);
+  }
+
+  .quick-search-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .quick-search-chips.is-large {
+    justify-content: center;
+    margin-top: 14px;
+  }
+
+  .quick-chip-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 7px 14px;
+    border-radius: var(--radius-cut);
+    border: 1px solid var(--line);
+    background: var(--stage-2);
+    color: var(--text-1);
+    font-size: var(--fs-14);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      border-color var(--dur-micro) var(--ease-out),
+      background-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out);
+  }
+
+  .quick-chip-btn:hover {
+    border-color: var(--volt);
+    color: var(--volt);
+  }
+
+  .quick-chip-btn.active {
+    background: var(--volt);
+    border-color: var(--volt);
+    color: var(--text-on-accent);
+  }
+
+  .guide-search-results {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .search-empty-guide {
+    padding: 28px 20px;
+    text-align: center;
+    background: var(--stage-1);
+    border: 1px dashed var(--line);
+    border-radius: var(--radius-sharp);
+  }
+
+  .search-results-meta {
+    font-size: var(--fs-14);
+    color: var(--text-2);
+  }
+
+  .search-results-meta strong {
+    color: var(--text-1);
+  }
+
+  .search-core-group {
+    margin-top: 8px;
   }
 
   .meal-timeline-head {
@@ -732,10 +1258,15 @@
     color: var(--set-core);
     font-size: var(--fs-12);
     font-weight: 700;
+    white-space: nowrap;
     cursor: pointer;
     transition:
       background-color var(--dur-micro) var(--ease-out),
       color var(--dur-micro) var(--ease-out);
+  }
+
+  .workout-summary-table .tag-chip {
+    white-space: nowrap;
   }
 
   .table-video-btn:hover,
@@ -1201,12 +1732,14 @@
   @media (max-width: 1024px) {
     .core-grid,
     .three-col-grid,
-    .nutrition-timeline {
+    .nutrition-timeline,
+    .guide-pillars-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .macro-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .macro-grid,
+    .macro-grid.is-four {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
@@ -1216,8 +1749,52 @@
     .three-col-grid,
     .nutrition-timeline,
     .macro-grid,
-    .summary-prose-grid {
+    .macro-grid.is-four,
+    .summary-prose-grid,
+    .guide-pillars-grid {
       grid-template-columns: 1fr;
+    }
+
+    .section-top-bar {
+      align-items: stretch;
+    }
+
+    .section-action-btn {
+      width: 100%;
+    }
+
+    .nutrition-switch-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .segmented-control {
+      display: grid;
+      width: 100%;
+    }
+
+    .hydration-chip {
+      justify-content: center;
+      font-size: var(--fs-12);
+    }
+
+    .guide-subtabs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .guide-subtab-btn {
+      min-height: 44px;
+      padding: 8px 8px;
+      font-size: var(--fs-12);
+    }
+
+    .guide-search-panel {
+      padding: 12px;
+    }
+
+    .guide-search-input {
+      font-size: var(--fs-14);
     }
 
     .match-ticket {
@@ -1342,6 +1919,12 @@
     .arena-noise,
     .controls-bar,
     .view-mode-bar,
+    .onboarding-strip,
+    .workout-control-bar,
+    .guide-subtabs,
+    .guide-search-panel,
+    .segmented-control,
+    .section-action-btn,
     .mobile-bottom-nav,
     .summary-quick-nav,
     .disclaimer-banner,

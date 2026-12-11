@@ -1,5 +1,9 @@
-/** ARENA Hareket Sistemi — GSAP 3 ve mikro etkileşimler. */
-import { CustomEase, Flip, gsap, ScrollTrigger, SplitText } from "../vendor/gsap/index.js";
+/**
+ * Dosya: js/motion.js
+ * Açıklama: ARENA Hareket Sistemi — GSAP 3, Flip sekme göstergesi ve erişilebilir mikro etkileşimler.
+ * Eksik sahne öğelerini sessizce atlar ve prefers-reduced-motion modunda sıfır animasyon garantiler.
+ */
+import { CustomEase, Flip, gsap, ScrollTrigger } from "../vendor/gsap/index.js";
 
 CustomEase.create("arenaSnap", "0.2,0.9,0.25,1");
 CustomEase.create("arenaHeavy", "0.16,1,0.3,1");
@@ -14,32 +18,17 @@ const mq = (q) => Boolean(window.matchMedia?.(q).matches);
 let ready = false;
 let reduced = mq("(prefers-reduced-motion: reduce)");
 let canHover = mq("(hover: hover) and (pointer: fine)");
-let heroSplit = null;
 const triggers = [];
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 function resetMotion() {
   while (triggers.length) triggers.pop()?.kill();
-  heroSplit?.revert();
-  heroSplit = null;
-}
-
-function scaleText(orig, ratio) {
-  const m = orig.match(/-?\d[\d.]*(?:,\d+)?/);
-  if (!m) return orig;
-  const raw = m[0];
-  const dec = raw.includes(",") ? raw.split(",")[1].length : 0;
-  const val = Number(raw.replace(/\./g, "").replace(",", "."));
-  if (!Number.isFinite(val)) return orig;
-  return orig.replace(
-    raw,
-    dec > 0 ? (val * ratio).toFixed(dec).replace(".", ",") : String(Math.round(val * ratio))
-  );
 }
 
 /** Hedef ölçeği koruyarak GPU scaleX dolumu uygular. */
 function animateBars(nodes, cssVar, fallback, delay = 0, onScroll = false) {
+  if (reduced || !nodes?.length) return;
   nodes.forEach((el, i) => {
     const raw = el.style.getPropertyValue(cssVar) || getComputedStyle(el).getPropertyValue(cssVar);
     const tw = gsap.fromTo(
@@ -96,18 +85,8 @@ function bindHoverFX(root, sel) {
   if (!canHover || reduced || !root) return;
   root
     .querySelectorAll(".exercise-card,.core-card")
-    .forEach((c) => bindPointer(c, "tilt", "rotationX", "rotationY", 14, 14, true));
-  root.querySelectorAll(sel).forEach((b) => bindPointer(b, "mag", "x", "y", 6, 6));
-}
-
-function riseY(els, yPercent, duration, stagger) {
-  if (els?.length) {
-    gsap.fromTo(
-      els,
-      { yPercent },
-      { yPercent: 0, duration, stagger, ease: "arenaSnap", clearProps: "transform" }
-    );
-  }
+    .forEach((c) => bindPointer(c, "tilt", "rotationX", "rotationY", 10, 10, true));
+  root.querySelectorAll(sel).forEach((b) => bindPointer(b, "mag", "x", "y", 5, 5));
 }
 
 /** GSAP matchMedia ile hareket sistemini başlatır. */
@@ -117,56 +96,22 @@ export function initArenaMotion() {
   gsap.matchMedia().add(
     {
       reduce: "(prefers-reduced-motion: reduce)",
-      desktop: "(min-width: 769px)",
       hover: "(hover: hover) and (pointer: fine)",
     },
     (ctx) => {
-      const { reduce, desktop, hover } = ctx.conditions;
+      const { reduce, hover } = ctx.conditions;
       reduced = Boolean(reduce);
       canHover = Boolean(hover && !reduce);
 
       if (reduce) {
         resetMotion();
-        gsap.set(
-          `${CARD_SEL},.hero-word-solid,.hero-rule-num,[data-hero-line="outline"],${BAR_SEL},.score-progress-fill,.macro-gauge-fill`,
-          { clearProps: "all" }
-        );
+        gsap.set(`${CARD_SEL},${BAR_SEL},.score-progress-fill,.macro-gauge-fill`, {
+          clearProps: "all",
+        });
         gsap.globalTimeline.clear();
         return resetMotion;
       }
 
-      const h1 = document.getElementById("hero-arena-heading");
-      if (h1) {
-        h1.setAttribute("aria-label", "KRAVITZ LEAN & FIT");
-        if (desktop) {
-          const solid = h1.querySelectorAll(".hero-word-solid");
-          if (solid.length) {
-            heroSplit = SplitText.create(solid, { type: "chars", charsClass: "hero-char" });
-            heroSplit?.chars?.forEach((c) => c.setAttribute("aria-hidden", "true"));
-            riseY(heroSplit?.chars, 24, 0.48, 0.018);
-          }
-        }
-      }
-
-      riseY(document.querySelectorAll(".hero-rule-num"), 18, 0.4, 0.05);
-
-      if (desktop) {
-        const out = document.querySelector('[data-hero-line="outline"]');
-        const hero = document.querySelector(".hero-section");
-        if (out && hero) {
-          gsap.to(out, {
-            yPercent: 14,
-            ease: "none",
-            scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 0.5 },
-          });
-        }
-      }
-
-      if (canHover) {
-        document
-          .querySelectorAll("#toggle-tanita-btn,#open-summary-btn")
-          .forEach((b) => bindPointer(b, "mag", "x", "y", 6, 6));
-      }
       refreshMotionForContent();
       return resetMotion;
     }
@@ -189,12 +134,12 @@ export function refreshMotionForContent() {
   if (vis.length) {
     gsap.fromTo(
       vis,
-      { y: 12 },
-      { y: 0, duration: 0.4, stagger: 0.04, ease: "arenaSnap", clearProps: CLR_TX }
+      { y: 10 },
+      { y: 0, duration: 0.34, stagger: 0.035, ease: "arenaSnap", clearProps: CLR_TX }
     );
   }
   if (bel.length) {
-    gsap.set(bel, { y: 18, opacity: 0 });
+    gsap.set(bel, { y: 16, opacity: 0 });
     triggers.push(
       ...ScrollTrigger.batch(bel, {
         start: "top 92%",
@@ -203,8 +148,8 @@ export function refreshMotionForContent() {
           gsap.to(b, {
             y: 0,
             opacity: 1,
-            duration: 0.4,
-            stagger: 0.04,
+            duration: 0.36,
+            stagger: 0.035,
             ease: "arenaSnap",
             overwrite: "auto",
             clearProps: CLR_TX,
@@ -221,7 +166,7 @@ export function refreshMotionForContent() {
       145;
     const tw = gsap.from(ring, {
       strokeDashoffset: total,
-      duration: 0.65,
+      duration: 0.6,
       ease: "arenaHeavy",
       clearProps: "strokeDashoffset",
       scrollTrigger: { trigger: ring, start: "top 94%", once: true },
@@ -237,10 +182,10 @@ export function refreshMotionForContent() {
 export function animateTabChange(renderTabsFn, renderContentFn, { useViewTransition = true } = {}) {
   const st = !reduced && ready ? Flip.getState(FLIP_SEL) : null;
   renderTabsFn();
-  if (st) {
+  if (st && !reduced) {
     Flip.from(st, {
       targets: FLIP_SEL,
-      duration: 0.28,
+      duration: 0.26,
       ease: "arenaSnap",
       scale: true,
       prune: true,
@@ -259,33 +204,16 @@ export function animateVariantChange(cardEl, applyFn) {
   if (reduced || !cardEl) return;
   gsap.fromTo(
     cardEl,
-    { scale: 0.985, opacity: 0.86 },
-    { scale: 1, opacity: 1, duration: 0.24, ease: "arenaSnap", clearProps: CLR_TX }
+    { scale: 0.985, opacity: 0.88 },
+    { scale: 1, opacity: 1, duration: 0.22, ease: "arenaSnap", clearProps: CLR_TX }
   );
   animateBars(cardEl.querySelectorAll(BAR_SEL), "--bar-scale", 1, 0.03);
 }
 
-/** Skor tabelası çekmecesi açılışında çubuk ve sayaçları çalıştırır. */
-export function animateScoreboardOpen() {
-  if (reduced) return;
-  const drawer = document.getElementById("tanita-drawer");
-  if (!drawer || drawer.hidden) return;
-  animateBars(drawer.querySelectorAll(".score-progress-fill"), "--score-progress", 0.5, 0.05);
-
-  new Set(drawer.querySelectorAll("[data-count-value],.tanita-current")).forEach((el) => {
-    const orig = (el.dataset.origText ||= el.textContent ?? "");
-    gsap.killTweensOf(el);
-    const t = { p: 0 };
-    gsap.to(t, {
-      p: 1,
-      duration: 0.6,
-      ease: "arenaHeavy",
-      onUpdate: () => {
-        el.textContent = scaleText(orig, t.p);
-      },
-      onComplete: () => {
-        el.textContent = orig;
-      },
-    });
-  });
+/** Ölçülerim veya profil ilerleme çubuklarını güvenli biçimde canlandırır. */
+export function animateScoreboardOpen(rootEl = null) {
+  if (reduced || !ready) return;
+  const host = rootEl || document.getElementById("content-area");
+  if (!host) return;
+  animateBars(host.querySelectorAll(".score-progress-fill"), "--score-progress", 0.5, 0.05);
 }

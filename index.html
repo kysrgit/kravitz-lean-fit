@@ -1,8 +1,7 @@
 <!--
   Dosya: index.html
   Açıklama: Kravitz Lean & Fit antrenman ve beslenme rehberi web uygulamasının
-  mobil öncelikli (Mobile-First) ana HTML iskeleti. Gün sekmeleri, thumb-zone mobil alt navigasyon barı,
-  yazılı/tablo özet görünümü, hareket ve alternatif kartları, dış kaynak form bağlantıları ve detay modalını barındırır.
+  4 sekmeli (Antrenman, Beslenme, Ölçülerim, Rehber) sade, mobil öncelikli ana HTML iskeleti.
 -->
 <!doctype html>
 <html lang="tr">
@@ -13,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="Kişisel profil hedeflerine göre uyarlanabilen, Lenny Kravitz (Dodd Romero) esinli Piramit 30-15-10-5 + 21'ler Core antrenman ve beslenme rehberi."
+      content="Kişisel ölçülerine göre uyarlanan, 4 sekmeli sade antrenman, beslenme, ölçüm takibi ve rehber uygulaması."
     />
     <meta name="theme-color" content="#090b10" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -45,7 +44,7 @@
       type="font/woff2"
       crossorigin
     />
-    <title>Kravitz Lean &amp; Fit | Spor Salonu Antrenman &amp; Beslenme Rehberi</title>
+    <title>Kravitz Lean &amp; Fit | Antrenman, Beslenme &amp; Ölçü Takibi</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -244,78 +243,46 @@
             d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
           />
         </symbol>
+        <symbol id="icon-pencil" viewBox="0 0 24 24">
+          <path
+            d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+          />
+          <path d="m15 5 4 4" />
+        </symbol>
+        <symbol id="icon-trash-2" viewBox="0 0 24 24">
+          <path d="M3 6h18" />
+          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+          <line x1="10" x2="10" y1="11" y2="17" />
+          <line x1="14" x2="14" y1="11" y2="17" />
+        </symbol>
+        <symbol id="icon-sliders-horizontal" viewBox="0 0 24 24">
+          <line x1="21" x2="14" y1="4" y2="4" />
+          <line x1="10" x2="3" y1="4" y2="4" />
+          <line x1="21" x2="12" y1="12" y2="12" />
+          <line x1="8" x2="3" y1="12" y2="12" />
+          <line x1="21" x2="16" y1="20" y2="20" />
+          <line x1="12" x2="3" y1="20" y2="20" />
+          <line x1="14" x2="14" y1="2" y2="6" />
+          <line x1="8" x2="8" y1="10" y2="14" />
+          <line x1="16" x2="16" y1="18" y2="22" />
+        </symbol>
       </defs>
     </svg>
 
-    <!-- Tüm sahne üzerinde SVG film greni (noise) dokusu -->
+    <!-- Tüm sahne üzerinde hafif SVG film greni (noise) dokusu -->
     <div class="arena-noise" aria-hidden="true"></div>
 
-    <!-- Üst sabit navigasyon barı -->
+    <!-- Üst sabit uygulama barı: solda marka, sağda masaüstü 4'lü ana menü -->
     <header class="top-header">
       <div class="container header-inner">
-        <div class="brand">
-          <div class="brand-badge">Spor Salonu İçin Uyarlandı</div>
-          <h1 class="brand-title">KRAVITZ SİSTEMİ</h1>
-        </div>
+        <a href="#workout" class="brand" aria-label="Kravitz Lean &amp; Fit — Antrenman">
+          <h1 class="brand-title">KRAVITZ LEAN &amp; FIT</h1>
+        </a>
 
-        <div class="header-actions">
-          <button type="button" id="open-summary-btn" class="btn-outline btn-summary-shortcut">
-            <svg
-              class="icon"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <use href="#icon-clipboard-list"></use>
-            </svg>
-            <span class="label-full">Yazılı &amp; Tablo Özet</span>
-            <span class="label-short">Özet</span>
-          </button>
-
-          <button
-            type="button"
-            id="toggle-tanita-btn"
-            class="btn-outline"
-            aria-expanded="false"
-            aria-controls="tanita-drawer"
-          >
-            <svg
-              class="icon"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <use href="#icon-user"></use>
-            </svg>
-            <span>Profilim</span>
-            <svg
-              class="icon chevron-icon"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <use href="#icon-chevron-down"></use>
-            </svg>
-          </button>
-        </div>
+        <nav id="primary-nav" class="primary-nav" role="tablist" aria-label="Ana Bölümler">
+          <!-- 4 ana sekme (Antrenman · Beslenme · Ölçülerim · Rehber) app.js tarafından doldurulur -->
+        </nav>
       </div>
       <div id="scroll-progress-bar" class="scroll-progress-bar" aria-hidden="true"></div>
     </header>
@@ -353,491 +320,7 @@
         </button>
       </aside>
 
-      <!-- Hero ve Sistem Kuralları Bölümü -->
-      <section class="hero-section" aria-labelledby="hero-arena-heading">
-        <div class="arena-spotlight" aria-hidden="true"></div>
-        <div class="hero-top-grid">
-          <div class="hero-copy">
-            <div class="hero-kicker-row">
-              <span class="pill-tag">Kravitz'ten Esinlenilmiş Uyarlama · 45-60 Dk</span>
-              <span class="hero-discipline-tag"
-                >SPIDER-MAN &amp; BRUCE LEE SİLÜETİ · PİRAMİT + 21’LER CORE</span
-              >
-            </div>
-            <h2
-              id="hero-arena-heading"
-              class="hero-arena-title display-type"
-              aria-label="Kravitz Lean and Fit: Piramit ve 21'ler Core Sistemi"
-            >
-              <span class="hero-word-solid" data-hero-line="solid" aria-hidden="true">KRAVITZ</span>
-              <span class="hero-word-outline" data-hero-line="outline" aria-hidden="true"
-                >LEAN &amp; FIT</span
-              >
-            </h2>
-            <p class="hero-subtitle">
-              Kravitz'ten esinlenen 4 günlük piramit sistemi. Kendi ölçülerine göre hesaplanır,
-              tarayıcında kalır.
-            </p>
-            <div class="hero-cta-row">
-              <button type="button" id="hero-start-workout-btn" class="hero-cta-primary">
-                <span>Antrenmana Başla</span>
-                <svg
-                  class="icon"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <use href="#icon-arrow-down"></use>
-                </svg>
-              </button>
-              <button type="button" id="hero-open-profile-btn" class="hero-cta-secondary">
-                <svg
-                  class="icon"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <use href="#icon-user"></use>
-                </svg>
-                <span>Profili Özelleştir</span>
-              </button>
-            </div>
-          </div>
-
-          <aside class="hero-telemetry-card" aria-label="Canlı Program Özeti">
-            <div class="telemetry-head">
-              <span class="telemetry-kicker">
-                <svg
-                  class="icon"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <use href="#icon-activity"></use>
-                </svg>
-                <span>CANLI DURUM</span>
-              </span>
-              <span id="hero-mode-badge" class="telemetry-mode-pill">4 Günlük Split</span>
-            </div>
-
-            <div class="telemetry-progress-row">
-              <div class="telemetry-ring-wrap" aria-hidden="true">
-                <svg class="telemetry-ring-svg" viewBox="0 0 60 60" width="58" height="58">
-                  <circle class="telemetry-ring-track" cx="30" cy="30" r="24" />
-                  <circle
-                    id="hero-progress-ring"
-                    class="telemetry-ring-fill"
-                    cx="30"
-                    cy="30"
-                    r="24"
-                    stroke-dasharray="150.8"
-                    stroke-dashoffset="150.8"
-                    transform="rotate(-90 30 30)"
-                  />
-                </svg>
-                <strong id="hero-progress-pct" class="telemetry-ring-pct display-type tabular"
-                  >%0</strong
-                >
-              </div>
-              <div class="telemetry-day-meta">
-                <span class="telemetry-day-kicker">AKTİF PROGRAM GÜNÜ</span>
-                <strong id="hero-active-day-label" class="telemetry-day-title"
-                  >1. Gün · Üst İtiş &amp; V-Taper</strong
-                >
-                <span id="hero-progress-meta" class="telemetry-day-sub tabular"
-                  >0 / 17 Set tamamlandı</span
-                >
-              </div>
-            </div>
-
-            <div class="telemetry-kpi-grid">
-              <div class="telemetry-kpi-cell">
-                <span class="telemetry-kpi-label">GÜNLÜK HEDEF</span>
-                <strong id="hero-kcal-val" class="telemetry-kpi-value display-type tabular"
-                  >2140 kcal</strong
-                >
-              </div>
-              <div class="telemetry-kpi-cell">
-                <span class="telemetry-kpi-label">PROTEİN (2 G/KG)</span>
-                <strong id="hero-protein-val" class="telemetry-kpi-value display-type tabular"
-                  >160 g</strong
-                >
-              </div>
-            </div>
-          </aside>
-        </div>
-
-        <!-- Temel kurallar yayın şeridi -->
-        <div class="hero-rules-strip" role="list" aria-label="Temel antrenman kuralları">
-          <div class="hero-rule-item" role="listitem">
-            <span class="hero-rule-num display-type tabular">01</span>
-            <span class="hero-rule-label">12-15 → 5-7 PİRAMİT</span>
-          </div>
-          <div class="hero-rule-item" role="listitem">
-            <span class="hero-rule-num display-type tabular">02</span>
-            <span class="hero-rule-label">SEÇİCİ 21× CORE</span>
-          </div>
-          <div class="hero-rule-item" role="listitem">
-            <span class="hero-rule-num display-type tabular">03</span>
-            <span class="hero-rule-label">≥2×/HAFTA FREKANS</span>
-          </div>
-        </div>
-
-        <!-- 3 Temel Sistem Kuralı Kartları -->
-        <div id="pillars-grid" class="pillars-grid">
-          <article class="pillar-card">
-            <div class="pillar-card-head">
-              <span class="pillar-badge">01 · UYARLANMIŞ PİRAMİT</span>
-              <span class="pillar-index display-type tabular" aria-hidden="true">01</span>
-            </div>
-            <h3>12-15 → 8-10 → 5-7 Tekrar</h3>
-            <p>
-              Basındaki 5–6 günlük program yerine haftada 4 güne sığdırılmış, ısınma sonrası çift
-              ilerlemeye uygun artan yük piramidi.
-              <a href="#kaynaklar" class="pillar-source-link" data-open-sources>Kaynak ↗</a>
-            </p>
-          </article>
-          <article class="pillar-card">
-            <div class="pillar-card-head">
-              <span class="pillar-badge">02 · AKILLI CORE &amp; TOPARLANMA</span>
-              <span class="pillar-index display-type tabular" aria-hidden="true">02</span>
-            </div>
-            <h3>Seçici 21× Core + Tam Dinlenme</h3>
-            <p>
-              Ağır bileşiklerde omurga kilidi için tam pasif dinlenme (150 sn); uygun izolasyonlarda
-              set arası 21× core ile gereksiz yorgunluğu önle.
-              <a href="#kaynaklar" class="pillar-source-link" data-open-sources>Kaynak ↗</a>
-            </p>
-          </article>
-          <article class="pillar-card">
-            <div class="pillar-card-head">
-              <span class="pillar-badge">03 · KOT PANTOLON TESTİ</span>
-              <span class="pillar-index display-type tabular" aria-hidden="true">03</span>
-            </div>
-            <h3>45-60 Dk Odaklı Seans</h3>
-            <p>
-              Her büyük kas grubu haftada en az 2 kez çalışır. 18:6 / 16:8 pencereleri isteğe
-              bağlıdır; gelişimi bel mezurasıyla izle.
-              <a href="#kaynaklar" class="pillar-source-link" data-open-sources>Kaynak ↗</a>
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <!-- Açılır/Kapanır Profilim & Hedef Hesaplama Bölümü (Yalnızca localStorage) -->
-      <section id="tanita-drawer" class="tanita-section" hidden>
-        <div class="section-header-inline">
-          <div>
-            <h3>Profilim &amp; Kişisel Hedeflerim</h3>
-            <p id="tanita-meta" class="muted-text"></p>
-          </div>
-          <span id="profile-target-chip" class="status-chip"
-            >Örnek Değerler · Tarayıcı İçi Kayıt</span
-          >
-        </div>
-
-        <form id="profile-form" class="profile-form">
-          <div class="profile-form-grid">
-            <label class="profile-field">
-              <span>Cinsiyet</span>
-              <select name="sex">
-                <option value="male">Erkek</option>
-                <option value="female">Kadın</option>
-              </select>
-            </label>
-            <label class="profile-field">
-              <span>Yaş</span>
-              <input type="number" name="age" min="16" max="85" step="1" required />
-            </label>
-            <label class="profile-field">
-              <span>Boy (cm)</span>
-              <input type="number" name="heightCm" min="140" max="220" step="1" required />
-            </label>
-            <label class="profile-field">
-              <span>Kilo (kg)</span>
-              <input type="number" name="weightKg" min="40" max="200" step="0.1" required />
-            </label>
-            <label class="profile-field">
-              <span>Yağ Oranı (%)</span>
-              <input type="number" name="bodyFatPct" min="5" max="55" step="0.1" required />
-            </label>
-            <label class="profile-field">
-              <span>Kas Kütlesi (kg · Opsiyonel)</span>
-              <input
-                type="number"
-                name="muscleMassKg"
-                min="20"
-                max="120"
-                step="0.1"
-                placeholder="Otomatik (yağsız kütle)"
-              />
-            </label>
-            <label class="profile-field profile-field-bmr">
-              <span>BMR (kcal/gün)</span>
-              <div class="bmr-input-row">
-                <input type="number" name="bmrKcal" min="950" max="3500" step="10" required />
-                <button type="button" id="calc-bmr-btn" class="btn-outline btn-calc-bmr">
-                  Mifflin-St Jeor ile Hesapla
-                </button>
-              </div>
-            </label>
-            <label class="profile-field">
-              <span>Bel Çevresi (cm)</span>
-              <input type="number" name="waistCm" min="55" max="160" step="0.5" required />
-            </label>
-            <label class="profile-field">
-              <span>Aktivite Çarpanı</span>
-              <select name="activityMultiplier">
-                <option value="1.35">1.35 · Hafif Aktif (3 Gün)</option>
-                <option value="1.45">1.45 · Orta Aktif (3-4 Gün)</option>
-                <option value="1.55">1.55 · Yüksek Aktif (4 Gün + Yürüyüş)</option>
-                <option value="1.65">1.65 · Çok Aktif</option>
-              </select>
-            </label>
-            <label class="profile-field">
-              <span>Hedef Yağ Oranı (%)</span>
-              <input type="number" name="targetBodyFatPct" min="8" max="30" step="0.5" required />
-            </label>
-          </div>
-          <div class="profile-form-actions">
-            <button type="submit" class="btn-primary-small">Profili Kaydet (Bu Cihazda)</button>
-            <button type="button" id="reset-profile-btn" class="btn-outline">
-              Örnek Veriye Dön
-            </button>
-            <span id="profile-save-status" class="muted-text" aria-live="polite"></span>
-          </div>
-        </form>
-
-        <div id="tanita-grid" class="tanita-grid"></div>
-
-        <!-- Haftalık Bel & Kilo Kaydı ve SVG Trend Grafiği (localStorage: klf:v1:body_logs) -->
-        <div class="body-log-panel">
-          <div class="section-header-inline">
-            <div>
-              <h4>
-                <svg
-                  class="icon"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <use href="#icon-ruler"></use>
-                </svg>
-                Haftalık Bel Çevresi &amp; Kilo Takibi
-              </h4>
-              <p class="muted-text">
-                Sabah aç karnına aldığın haftalık bel (birincil ölçüt) ve kilo verilerini cihazında
-                sakla.
-              </p>
-            </div>
-          </div>
-
-          <form id="body-log-form" class="body-log-form">
-            <label class="profile-field">
-              <span>Tarih</span>
-              <input type="date" name="date" required />
-            </label>
-            <label class="profile-field">
-              <span>Bel Çevresi (cm)</span>
-              <input
-                type="number"
-                name="waistCm"
-                min="50"
-                max="170"
-                step="0.5"
-                required
-                placeholder="ör. 86"
-              />
-            </label>
-            <label class="profile-field">
-              <span>Ağırlık (kg)</span>
-              <input
-                type="number"
-                name="weightKg"
-                min="35"
-                max="220"
-                step="0.1"
-                required
-                placeholder="ör. 80.0"
-              />
-            </label>
-            <div class="body-log-submit-wrap">
-              <button type="submit" class="btn-primary-small">Ölçüm Ekle</button>
-            </div>
-          </form>
-
-          <div id="body-log-chart" class="body-log-chart"></div>
-          <div id="body-log-list" class="body-log-list"></div>
-        </div>
-
-        <!-- Veri Yedekleme & Geri Yükleme Paneli (JSON Dışa/İçe Aktarım) -->
-        <div class="backup-panel">
-          <div class="backup-copy">
-            <h4>Cihaz İçi Veri Yedeği</h4>
-            <p class="muted-text">
-              Profilini, set/ağırlık günlüklerini ve bel ölçümlerini JSON dosyası olarak indir veya
-              başka cihazdan geri yükle.
-            </p>
-          </div>
-          <div class="backup-actions">
-            <button type="button" id="export-backup-btn" class="btn-outline">
-              <svg
-                class="icon"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <use href="#icon-download"></use>
-              </svg>
-              <span>Yedeği İndir (JSON)</span>
-            </button>
-            <label class="btn-outline backup-import-label">
-              <svg
-                class="icon"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <use href="#icon-upload"></use>
-              </svg>
-              <span>Yedekten Yükle (JSON)</span>
-              <input type="file" id="import-backup-input" accept="application/json" hidden />
-            </label>
-            <span id="backup-status" class="muted-text" aria-live="polite"></span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Sekme Navigasyonu, Program Modu & Hızlı Arama -->
-      <section class="controls-bar" aria-label="Program Modu, Günler ve Arama">
-        <div class="controls-utility-row">
-          <div
-            id="program-mode-switcher"
-            class="program-mode-switcher"
-            role="group"
-            aria-label="Haftalık program modu"
-          >
-            <span class="mode-switch-label">Haftalık Plan:</span>
-            <div class="mode-switch-pills">
-              <button
-                type="button"
-                class="mode-switch-btn active"
-                data-program-mode="4day"
-                title="4 Günlük Ana Plan"
-                aria-label="4 Günlük Ana Plan"
-              >
-                4 Günlük
-              </button>
-              <button
-                type="button"
-                class="mode-switch-btn"
-                data-program-mode="3day-aba"
-                title="3 Gün · Full-Body (A/B)"
-                aria-label="3 Günlük Full-Body (A/B) Planı"
-              >
-                3 Gün · A/B
-              </button>
-              <button
-                type="button"
-                class="mode-switch-btn"
-                data-program-mode="3day-ulf"
-                title="3 Gün · Üst / Alt / Full"
-                aria-label="3 Günlük Üst, Alt ve Full-Body Planı"
-              >
-                3 Gün · Ü/A/F
-              </button>
-            </div>
-          </div>
-
-          <div class="search-wrapper">
-            <svg
-              class="icon search-icon"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <use href="#icon-search"></use>
-            </svg>
-            <input
-              type="search"
-              id="exercise-search"
-              class="search-input"
-              placeholder="Hareket veya kas ara (örn. Biceps, Karın, Omuz)..."
-              aria-label="Hareket veya kas grubu ara"
-            />
-            <button
-              type="button"
-              id="clear-search-btn"
-              class="search-clear"
-              aria-label="Aramayı temizle"
-              hidden
-            >
-              <svg
-                class="icon"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <use href="#icon-x"></use>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <nav class="tabs-nav" id="tabs-nav" role="tablist" aria-label="Program Sekmeleri">
-          <!-- Sekmeler app.js tarafından doldurulur -->
-        </nav>
-      </section>
-
-      <!-- Dinamik İçerik Alanı (Antrenman Günleri / Core Rehberi / Beslenme Protokolü) -->
+      <!-- Dinamik İçerik Alanı (Antrenman / Beslenme / Ölçülerim / Rehber) -->
       <section id="content-area" class="content-area" aria-live="polite">
         <!-- İçerik app.js tarafından render edilir -->
       </section>
@@ -847,9 +330,9 @@
     <footer class="site-footer">
       <div class="container footer-inner">
         <p>
-          <strong>Kravitz Lean &amp; Fit</strong> · Kravitz'ten Esinlenilmiş Uyarlama (30-15-10-5) +
-          21× Aktif Core Dinlenmesi · Denzel kuralı: <em>"Pantolonlar yalan söylemez."</em> ·
-          Egzersiz fotoğrafları: free-exercise-db (yuhonas) — public domain
+          <strong>Kravitz Lean &amp; Fit</strong> · Piramit Antrenman + 21× Aktif Core Dinlenmesi ·
+          Tüm kayıtlar yalnızca tarayıcında saklanır · Egzersiz fotoğrafları: free-exercise-db
+          (yuhonas) — public domain
         </p>
         <p class="footer-medical-disclaimer">
           <svg
@@ -931,8 +414,8 @@
       </div>
     </aside>
 
-    <!-- Mobil Tek El (Thumb-Zone) Sabit Alt Navigasyon Barı -->
-    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobil Hızlı Sekmeler"></nav>
+    <!-- Mobil Tek El (Thumb-Zone) 4'lü Sabit Alt Navigasyon Barı -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Ana Menü"></nav>
 
     <!-- Egzersiz Formu & Detay Modalı -->
     <dialog id="media-modal" class="modal-backdrop" aria-labelledby="modal-title">

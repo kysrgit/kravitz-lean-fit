@@ -1,10 +1,186 @@
 /**
  * Dosya: styles/components/day-poster.css
- * Açıklama: Gün başlığı maç afişi (.day-banner), dev dış çizgili gün numarası (01..04),
- * ısınma banner'ı ve gün içi görünüm seçici çubuğu (.view-mode-bar) stilleri.
+ * Açıklama: Antrenman sekmesi üst yönlendirme şeridi, gün seçici hapları, plan modu seçici,
+ * sadeleştirilmiş gün başlığı (.day-banner), günlük ilerleme çubuğu, ısınma ve isteğe bağlı kardiyo stilleri.
  */
 
 @layer components {
+  .workout-view {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Henüz ölçüsünü girmemiş kullanıcı için tek satırlık kibar yönlendirme şeridi */
+  .onboarding-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--volt-wash);
+    border: 1px solid var(--volt-border);
+    border-left: 3px solid var(--volt);
+    border-radius: var(--radius-sharp);
+    padding: 4px 6px 4px 12px;
+  }
+
+  .onboarding-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 40px;
+    padding: 6px 4px;
+    color: var(--text-1);
+    font-size: var(--fs-14);
+    font-weight: 600;
+    text-align: left;
+    transition: color var(--dur-micro) var(--ease-out);
+  }
+
+  .onboarding-action-btn:hover {
+    color: var(--volt);
+  }
+
+  .onboarding-action-btn .icon {
+    color: var(--volt);
+    flex-shrink: 0;
+  }
+
+  .onboarding-dismiss-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-cut);
+    color: var(--text-2);
+    transition:
+      background-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out);
+  }
+
+  .onboarding-dismiss-btn:hover {
+    background: var(--stage-2);
+    color: var(--text-1);
+  }
+
+  /* Gün seçici hapları + kompakt plan modu seçici tek kontrol satırı */
+  .workout-control-bar {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .day-pills-group {
+    display: grid;
+    grid-template-columns: repeat(var(--day-pill-cols, 4), minmax(0, 1fr));
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .day-pill-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 8px 12px;
+    border-radius: var(--radius-cut);
+    border: 1px solid var(--line);
+    background: var(--stage-1);
+    color: var(--text-1);
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    transition:
+      border-color var(--dur-micro) var(--ease-out),
+      background-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out);
+  }
+
+  .day-pill-btn:hover {
+    border-color: var(--accent-border);
+    background: var(--stage-2);
+  }
+
+  .day-pill-btn.active {
+    background: var(--day-accent);
+    border-color: var(--day-accent);
+    color: var(--text-on-accent);
+  }
+
+  .day-pill-title {
+    font-size: var(--fs-14);
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .day-pill-sub {
+    width: 100%;
+    font-size: var(--fs-12);
+    color: var(--text-2);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .day-pill-btn.active .day-pill-sub {
+    color: color-mix(in oklch, var(--text-on-accent) 82%, transparent);
+    font-weight: 600;
+  }
+
+  .plan-mode-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    min-height: 52px;
+    padding: 0 12px;
+    border-radius: var(--radius-cut);
+    border: 1px solid var(--line);
+    background: var(--stage-1);
+    color: var(--text-2);
+    transition: border-color var(--dur-micro) var(--ease-out);
+  }
+
+  .plan-mode-wrap:focus-within {
+    border-color: var(--day-accent);
+  }
+
+  .plan-mode-wrap .icon {
+    color: var(--day-accent);
+    flex-shrink: 0;
+  }
+
+  .plan-mode-select {
+    min-height: 44px;
+    padding-right: 6px;
+    border: 0;
+    background: transparent;
+    color: var(--text-1);
+    font-size: var(--fs-14);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .plan-mode-select:focus {
+    outline: none;
+  }
+
+  .plan-mode-select option {
+    background: var(--stage-1);
+    color: var(--text-1);
+  }
+
+  /* Sadeleştirilmiş ve ferah Gün Başlığı */
   .day-banner {
     position: relative;
     isolation: isolate;
@@ -12,45 +188,34 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 16px 24px;
+    gap: 14px 20px;
     background:
-      radial-gradient(65% 120% at 90% 10%, var(--accent-wash), transparent 70%),
+      radial-gradient(60% 120% at 95% 0%, var(--accent-wash), transparent 68%),
       var(--surface-elevated);
     border: 1px solid var(--line);
-    border-left: 4px solid var(--day-accent);
+    border-left: 3px solid var(--day-accent);
     border-radius: var(--radius-sharp);
-    padding: 20px 24px;
-    margin-bottom: 18px;
+    padding: 18px 20px;
     box-shadow: var(--shadow-card);
     overflow: clip;
   }
 
-  .day-poster-lead {
-    display: flex;
-    align-items: flex-start;
-    gap: 18px;
-    max-width: 780px;
+  .day-banner.is-compact {
+    padding: 16px 20px;
   }
 
-  .day-poster-num {
-    flex: 0 0 auto;
-    font-size: var(--fs-day-title);
-    line-height: 0.85;
-    color: transparent;
-    -webkit-text-stroke: 1.5px var(--accent-border);
-    user-select: none;
-  }
-
-  .day-poster-copy {
+  .day-compact-copy {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 5px;
+    max-width: 700px;
+    min-width: 0;
   }
 
   .day-poster-kicker {
     font-size: var(--fs-12);
     font-weight: 600;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--day-accent);
   }
@@ -58,10 +223,10 @@
   .day-banner h2 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(1.85rem, 4vw, 3.15rem);
+    font-size: clamp(1.55rem, 3vw, 2.2rem);
     font-weight: 700;
-    line-height: 1.02;
-    letter-spacing: -0.01em;
+    line-height: 1.05;
+    letter-spacing: 0.01em;
     text-transform: uppercase;
     color: var(--text-1);
   }
@@ -70,8 +235,8 @@
     margin: 0;
     color: var(--text-2);
     font-size: var(--fs-14);
-    line-height: 1.5;
-    max-width: 68ch;
+    line-height: 1.45;
+    max-width: 64ch;
   }
 
   .day-meta-badges {
@@ -79,35 +244,46 @@
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
-    flex: 0 1 320px;
+    flex: 0 1 auto;
+  }
+
+  .day-meta-badges.is-inline {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
   }
 
   .meta-pill {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 7px;
+    padding: 8px 12px;
     border-radius: var(--radius-cut);
     background: var(--stage-2);
     border: 1px solid var(--line);
-    border-left: 2px solid var(--day-accent);
     font-size: var(--fs-12);
     font-weight: 600;
     color: var(--text-1);
-    line-height: 1.35;
+    line-height: 1.3;
+    white-space: nowrap;
   }
 
   .meta-pill .icon {
     color: var(--day-accent);
   }
 
-  /* Antrenman öncesi daraltılabilir ısınma protokolü */
-  details.warmup-banner {
-    margin-bottom: 14px;
+  /* Antrenman öncesi daraltılabilir ısınma & seans sonu isteğe bağlı kardiyo akordeonları */
+  details.warmup-banner,
+  details.cardio-finisher-accordion {
     background: var(--stage-1);
     border: 1px solid var(--line);
     border-left: 3px solid var(--volt);
     border-radius: var(--radius-sharp);
+  }
+
+  details.cardio-finisher-accordion {
+    border-left-color: var(--set-core);
+    margin-top: 4px;
   }
 
   .warmup-banner-summary {
@@ -116,7 +292,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    min-height: 44px;
+    min-height: 46px;
     padding: 10px 14px;
     cursor: pointer;
     transition: background-color var(--dur-micro) var(--ease-out);
@@ -138,6 +314,7 @@
     font-size: var(--fs-14);
     color: var(--text-2);
     line-height: 1.4;
+    min-width: 0;
   }
 
   .warmup-banner-head strong {
@@ -148,6 +325,10 @@
     font-weight: 700;
   }
 
+  details.cardio-finisher-accordion .warmup-banner-head strong {
+    color: var(--set-core);
+  }
+
   .warmup-banner-summary .warmup-chevron {
     flex-shrink: 0;
     color: var(--text-2);
@@ -156,7 +337,8 @@
       color var(--dur-micro) var(--ease-out);
   }
 
-  details.warmup-banner[open] .warmup-banner-summary {
+  details.warmup-banner[open] .warmup-banner-summary,
+  details.cardio-finisher-accordion[open] .warmup-banner-summary {
     border-bottom: 1px solid var(--line-hairline);
   }
 
@@ -165,13 +347,33 @@
     color: var(--volt);
   }
 
+  details.cardio-finisher-accordion[open] .warmup-chevron {
+    transform: rotate(180deg);
+    color: var(--set-core);
+  }
+
   .warmup-steps-list {
     margin: 0;
-    padding: 10px 14px 12px 32px;
+    padding: 12px 14px 14px 32px;
     font-size: var(--fs-14);
     color: var(--text-2);
     display: grid;
-    gap: 4px;
+    gap: 6px;
+  }
+
+  .cardio-finisher-body {
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .cardio-finisher-body p {
+    flex: 1 1 260px;
+    font-size: var(--fs-14);
+    line-height: 1.5;
   }
 
   /* Gün içi tamamlanma ilerleme çubuğu ve otomatik sayaç anahtarı */
@@ -181,8 +383,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px 16px;
-    padding: 11px 14px;
-    margin-bottom: 12px;
+    padding: 12px 16px;
     background: var(--surface-elevated);
     border: 1px solid var(--line);
     border-left: 3px solid var(--day-accent);
@@ -198,7 +399,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    flex: 1 1 260px;
+    flex: 1 1 240px;
     min-width: 0;
   }
 
@@ -212,9 +413,9 @@
   .day-progress-text {
     font-size: var(--fs-12);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: var(--volt);
+    color: var(--text-1);
   }
 
   .day-progress-pct-pill {
@@ -257,7 +458,7 @@
     min-height: 36px;
     font-size: var(--fs-12);
     font-weight: 600;
-    color: var(--text-1);
+    color: var(--text-2);
     cursor: pointer;
     user-select: none;
   }
@@ -312,105 +513,56 @@
     outline-offset: 2px;
   }
 
-  /* Gün içi görünüm modu seçici */
-  .view-mode-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 14px;
-    padding: 10px 14px;
-    margin-bottom: 18px;
-    background: var(--stage-1);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sharp);
-  }
-
-  .view-mode-label {
-    font-size: var(--fs-12);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text-2);
-  }
-
-  .view-mode-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .view-mode-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 40px;
-    padding: 7px 12px;
-    border-radius: var(--radius-cut);
-    border: 1px solid var(--line);
-    background: var(--void);
-    color: var(--text-2);
-    font-size: var(--fs-14);
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      border-color var(--dur-micro) var(--ease-out),
-      background-color var(--dur-micro) var(--ease-out),
-      color var(--dur-micro) var(--ease-out);
-  }
-
-  .view-mode-btn:hover {
-    border-color: var(--accent-border);
-    color: var(--text-1);
-  }
-
-  .view-mode-btn.active {
-    background: var(--day-accent);
-    border-color: var(--day-accent);
-    color: var(--text-on-accent);
-  }
-
   @media (max-width: 768px) {
-    .day-banner {
-      padding: 16px 14px;
-      gap: 14px;
-      margin-bottom: 14px;
+    .workout-view {
+      gap: 12px;
     }
 
-    .day-poster-lead {
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .day-meta-badges {
-      flex: 1 1 100%;
-    }
-
-    .view-mode-bar {
+    .workout-control-bar {
       flex-direction: column;
       align-items: stretch;
       gap: 8px;
-      padding: 10px;
-      margin-bottom: 14px;
     }
 
-    .view-mode-label {
-      display: none;
-    }
-
-    .view-mode-buttons {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .day-pills-group {
       gap: 6px;
     }
 
-    .view-mode-btn {
-      padding: 8px 6px;
-      font-size: var(--fs-12);
+    .day-pill-btn {
+      align-items: center;
       text-align: center;
+      padding: 8px 4px;
+      min-height: 48px;
+    }
+
+    .day-pill-title {
+      font-size: var(--fs-12);
+    }
+
+    .day-pill-sub {
+      font-size: 0.6875rem;
+    }
+
+    .plan-mode-wrap {
       min-height: 44px;
-      line-height: 1.2;
+      justify-content: space-between;
+    }
+
+    .plan-mode-select {
+      flex: 1 1 auto;
+    }
+
+    .day-banner.is-compact {
+      padding: 14px;
+      gap: 10px;
+    }
+
+    .day-progress-strip {
+      padding: 10px 12px;
+    }
+
+    .onboarding-action-btn {
+      font-size: var(--fs-12);
     }
   }
 }

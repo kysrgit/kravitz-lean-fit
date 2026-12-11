@@ -1,7 +1,7 @@
 /**
  * Dosya: src/render/sections.js
- * Açıklama: Program günleri, tam yazılı/tablolu özet, Core rehberi, beslenme protokolü,
- * bel/kilo trend SVG grafiği, bilimsel kaynaklar ve arama sonuçlarını render eder.
+ * Açıklama: Uygulamanın Antrenman, Beslenme ve Rehber (Özet Tablo, 21'ler Core,
+ * Kurallar & Kaynaklar, Hareket Ara) sekmelerini sade, bol boşluklu ve anlaşılır biçimde render eder.
  */
 
 import {
@@ -13,30 +13,64 @@ import {
   SCIENTIFIC_SOURCES,
   SYSTEM_PILLARS,
   THREE_DAY_TEMPLATES,
-  getExerciseMedia,
   getProgramDays,
 } from "../../data.js";
 import {
-  elements,
   escapeHtml,
   findMatchingVariantIndex,
   getActiveProfileTargets,
   getDayProgressStats,
-  loadBodyLogs,
+  getExerciseVariants,
   loadPrefs,
-  saveBodyLogs,
+  savePrefs,
   scaleMealPlanForProfile,
   state,
-  syncProfileForm,
 } from "../state.js";
 import { createCoreCardHtml, createDaySummaryTableHtml, createExerciseCardHtml } from "./cards.js";
 import { lucideIcon } from "./icons.js";
 
+const SHORT_DAY_LABELS = {
+  "day-1": "Üst İtiş",
+  "day-2": "Alt Vücut",
+  "day-3": "Sırt & Kol",
+  "day-4": "Full-Body",
+  "3day-a-1": "Full-Body A",
+  "3day-a-2": "Full-Body B",
+  "3day-a-3": "Full-Body A2",
+  "3day-b-1": "Üst Vücut",
+  "3day-b-2": "Alt Vücut",
+  "3day-b-3": "Full-Body",
+};
+
+const COMPACT_PROGRAM_MODES = [
+  { id: "4day", label: "4 Günlük" },
+  { id: "3day-aba", label: "3 Gün · A/B" },
+  { id: "3day-ulf", label: "3 Gün · Ü/A/F" },
+];
+
+const GUIDE_SUBTABS = [
+  { id: "summary", label: "Özet Tablo", icon: "clipboard-list" },
+  { id: "core", label: "21'ler Core", icon: "flame" },
+  { id: "rules", label: "Kurallar & Kaynaklar", icon: "book-open" },
+  { id: "search", label: "Hareket Ara", icon: "search" },
+];
+
+const QUICK_SEARCH_CHIPS = ["Göğüs", "Sırt", "Omuz", "Bacak", "Karın", "Kol"];
+
+// Kart ve akordeon metinlerindeki ham dergi/DOI parantezlerini temizler (kaynaklar #kaynaklar'da toplanır)
+function stripInlineCitation(text) {
+  return String(text || "")
+    .replace(/\s*\([^)]*(?:DOI:|BMJ\s+\d{4}|Human Movement|J Strength)[^)]*\)/gi, "")
+    .replace(/\s+\./g, ".")
+    .trim();
+}
+
+// Bilimsel kaynaklar ve basın uyarlama notları bölümünü üretir
 export function renderSourcesSectionHtml() {
   return `
     <section id="kaynaklar" class="sources-panel" aria-labelledby="sources-heading">
       <div class="sources-header">
-        <h3 id="sources-heading">${lucideIcon("book-open", { size: 18 })} Kaynaklar</h3>
+        <h3 id="sources-heading">${lucideIcon("book-open", { size: 18 })} Bilimsel Kaynaklar &amp; Uyarlama Notu</h3>
         <p class="muted-text">
           Bu uygulama <strong>Kravitz'ten Esinlenilmiş Uyarlama</strong>dır. Basın haberlerinde
           (Men's Health AU; Fitbook, 2026) Kravitz'in haftada 5-6 gün ve 50-35-21-14-10 veya
@@ -59,216 +93,8 @@ export function renderSourcesSectionHtml() {
   `;
 }
 
-// Sistem temel kurallarını (3 sütun) render eder
-export function renderSystemPillars() {
-  elements.pillarsGrid.innerHTML = SYSTEM_PILLARS.map((pillar, idx) => {
-    const numLabel = String(idx + 1).padStart(2, "0");
-    return `
-      <article class="pillar-card">
-        <div class="pillar-card-head">
-          <span class="pillar-badge">${escapeHtml(pillar.badge)}</span>
-          <span class="pillar-index display-type tabular" aria-hidden="true">${numLabel}</span>
-        </div>
-        <h3>${escapeHtml(pillar.title)}</h3>
-        <p>${escapeHtml(pillar.description)} <a href="#kaynaklar" class="pillar-source-link" data-open-sources>Kaynak ↗</a></p>
-      </article>
-    `;
-  }).join("");
-}
-
-// localStorage üzerinden kayıtlı profili güvenli (try/catch) biçimde okur
-// Güvenli tarih anahtarı (YYYY-AA-GG)
-
-export function createBodyTrendSvgHtml(logs) {
-  if (!logs || logs.length === 0) {
-    return `<p class="muted-text">Henüz bel/kilo kaydı yok. Yukarıdan haftalık ölçüm eklediğinde trend grafiği burada oluşur.</p>`;
-  }
-
-  if (logs.length === 1) {
-    const single = logs[0];
-    return `<p class="muted-text">İlk kayıt alındı (${escapeHtml(single.date)} · Bel: ${escapeHtml(single.waistCm)} cm · Kilo: ${escapeHtml(single.weightKg)} kg). Trend çizgisi için en az 2 haftalık ölçüm ekle.</p>`;
-  }
-
-  const width = 340;
-  const height = 136;
-  const padX = 28;
-  const padY = 20;
-  const plotW = width - padX * 2;
-  const plotH = height - padY * 2;
-
-  const waists = logs.map((l) => Number(l.waistCm));
-  const weights = logs.map((l) => Number(l.weightKg));
-  const minWst = Math.min(...waists) - 1;
-  const maxWst = Math.max(...waists) + 1;
-  const minWgt = Math.min(...weights) - 1;
-  const maxWgt = Math.max(...weights) + 1;
-
-  const mapPoints = (vals, minVal, maxVal) => {
-    const span = Math.max(0.5, maxVal - minVal);
-    return vals.map((v, idx) => {
-      const x = padX + (idx / Math.max(1, vals.length - 1)) * plotW;
-      const y = padY + plotH - ((v - minVal) / span) * plotH;
-      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), v };
-    });
-  };
-
-  const waistPts = mapPoints(waists, minWst, maxWst);
-  const weightPts = mapPoints(weights, minWgt, maxWgt);
-  const toPolyline = (pts) => pts.map((p) => `${p.x},${p.y}`).join(" ");
-  const baselineY = height - padY;
-  const waistAreaPts = [
-    `${waistPts[0].x},${baselineY}`,
-    ...waistPts.map((p) => `${p.x},${p.y}`),
-    `${waistPts[waistPts.length - 1].x},${baselineY}`,
-  ].join(" ");
-  const guideYs = [0.25, 0.5, 0.75].map((f) => Number((padY + plotH * f).toFixed(1)));
-
-  return `
-    <div class="svg-trend-legend">
-      <span class="legend-waist">● Bel (cm)</span>
-      <span class="legend-weight">● Kilo (kg)</span>
-    </div>
-    <svg class="body-trend-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Haftalık bel çevresi ve kilo trend grafiği">
-      <defs>
-        <linearGradient id="waist-area-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="var(--day-accent)" stop-opacity="0.28" />
-          <stop offset="100%" stop-color="var(--day-accent)" stop-opacity="0" />
-        </linearGradient>
-      </defs>
-      ${guideYs
-        .map(
-          (gy) =>
-            `<line x1="${padX}" y1="${gy}" x2="${width - padX}" y2="${gy}" stroke="var(--line-hairline)" stroke-width="1" stroke-dasharray="3 3" />`
-        )
-        .join("")}
-      <line x1="${padX}" y1="${padY}" x2="${padX}" y2="${baselineY}" stroke="var(--line)" stroke-width="1" />
-      <line x1="${padX}" y1="${baselineY}" x2="${width - padX}" y2="${baselineY}" stroke="var(--line)" stroke-width="1" />
-      <polygon points="${escapeHtml(waistAreaPts)}" fill="url(#waist-area-grad)" />
-      <polyline fill="none" stroke="var(--day-accent)" stroke-width="2.5" points="${escapeHtml(toPolyline(waistPts))}" />
-      <polyline fill="none" stroke="var(--set-core)" stroke-width="2.2" stroke-dasharray="4 3" points="${escapeHtml(toPolyline(weightPts))}" />
-      ${waistPts.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="var(--day-accent)" />`).join("")}
-      ${weightPts.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="3" fill="var(--set-core)" />`).join("")}
-      <text x="${padX}" y="${height - 4}" fill="var(--text-2)" font-size="12">${escapeHtml(logs[0].date)}</text>
-      <text x="${width - padX}" y="${height - 4}" text-anchor="end" fill="var(--text-2)" font-size="12">${escapeHtml(logs[logs.length - 1].date)}</text>
-    </svg>
-  `;
-}
-
-// Bel ve kilo günlük listesi + trend grafiğini render eder
-export function renderBodyLogsSection() {
-  const chartEl = document.getElementById("body-log-chart");
-  const listEl = document.getElementById("body-log-list");
-  if (!chartEl || !listEl) return;
-
-  const logs = loadBodyLogs();
-  chartEl.innerHTML = createBodyTrendSvgHtml(logs);
-
-  if (logs.length === 0) {
-    listEl.innerHTML = "";
-    return;
-  }
-
-  const recentDesc = [...logs].reverse().slice(0, 8);
-  listEl.innerHTML = `
-    <ul class="body-log-items">
-      ${recentDesc
-        .map(
-          (entry) => `
-        <li class="body-log-row">
-          <span><strong>${escapeHtml(entry.date)}</strong> · Bel: <strong>${escapeHtml(entry.waistCm)} cm</strong> · Kilo: ${escapeHtml(entry.weightKg)} kg</span>
-          <button type="button" class="body-log-del-btn" data-del-body-date="${escapeHtml(entry.date)}">Sil</button>
-        </li>
-      `
-        )
-        .join("")}
-    </ul>
-  `;
-
-  listEl.querySelectorAll("[data-del-body-date]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const targetDate = btn.dataset.delBodyDate;
-      const updated = loadBodyLogs().filter((item) => item.date !== targetDate);
-      saveBodyLogs(updated);
-      renderBodyLogsSection();
-    });
-  });
-}
-
-// Dinlenme sayacı, Wake Lock ve ses/titreşim yönetimi
-
-// Profil skor tablosu (Tanita / mezura) kartlarını ve hedef ilerleme çubuğunu üretir
-function getMetricProgressRatio(profile, idx) {
-  if (idx === 0) return Math.min(0.95, Math.max(0.25, 1 - (profile.waistCm - 74) / 36));
-  if (idx === 1)
-    return Math.min(0.95, Math.max(0.25, profile.targetWeightKg / Math.max(1, profile.weightKg)));
-  if (idx === 2)
-    return Math.min(
-      0.95,
-      Math.max(0.25, profile.targetBodyFatPct / Math.max(1, profile.bodyFatPct))
-    );
-  if (idx === 3)
-    return Math.min(0.95, Math.max(0.3, profile.muscleMassKg / Math.max(1, profile.weightKg)));
-  if (idx === 4)
-    return Math.min(0.95, Math.max(0.3, profile.bmrKcal / Math.max(1, profile.targetCalories)));
-  return 0.68;
-}
-
-export function renderTanitaSection() {
-  const profile = getActiveProfileTargets();
-  syncProfileForm(profile);
-
-  const sourceLabel = profile.isCustom ? "Kayıtlı Profilin (Bu Cihazda)" : "Örnek Değerler";
-  elements.tanitaMeta.textContent = `${sourceLabel} · Yaş: ${profile.age} · Hedef: ${profile.targetStyle}`;
-  if (elements.profileTargetChip) {
-    elements.profileTargetChip.textContent = `Hedef: %${profile.targetBodyFatPct} Yağ · ~${profile.targetWeightKg} kg · ${profile.targetCalories} kcal`;
-  }
-
-  const metricsHtml = profile.metrics
-    .map((item, idx) => {
-      const progressRatio = getMetricProgressRatio(profile, idx).toFixed(2);
-      const cardNum = String(idx + 1).padStart(2, "0");
-      const priorityBadge = item.highlight
-        ? '<span class="tanita-priority-tag"><span class="tanita-priority-dot" aria-hidden="true"></span>ANA HEDEF</span>'
-        : "";
-      return `
-      <article class="tanita-card ${item.highlight ? "highlight" : ""}">
-        <div class="tanita-card-head">
-          <div class="tanita-label">${escapeHtml(item.label)}</div>
-          <div class="tanita-head-right">
-            ${priorityBadge}
-            <span class="tanita-card-index display-type tabular" aria-hidden="true">${cardNum}</span>
-          </div>
-        </div>
-        <div class="tanita-values">
-          <div class="tanita-score-line">
-            <div>
-              <span class="tanita-score-tag">MEVCUT</span>
-              <span class="tanita-current display-type tabular" data-count-value="${escapeHtml(item.current)}">${escapeHtml(item.current)}</span>
-            </div>
-            <div class="tanita-target-wrap">
-              <span class="tanita-score-tag">HEDEF</span>
-              <span class="tanita-target tabular">${lucideIcon("arrow-right", { size: 14 })} ${escapeHtml(item.target)}</span>
-            </div>
-          </div>
-          <div class="score-progress-track" aria-hidden="true">
-            <span class="score-progress-fill" style="--score-progress: ${progressRatio}"></span>
-          </div>
-        </div>
-        <p class="tanita-note">${escapeHtml(item.note)}</p>
-      </article>
-    `;
-    })
-    .join("");
-
-  elements.tanitaGrid.innerHTML = `
-    ${metricsHtml}
-    <p class="bia-standard-note" style="grid-column: 1 / -1;">${lucideIcon("ruler", { size: 15 })} <span><strong>Ölçüm Standardı:</strong> ${escapeHtml(profile.biaMeasurementNote)}</span></p>
-  `;
-}
-
-// Aktif sekmeye geçer, aramayı temizler ve isteğe bağlı içerik alanına yumuşakça odaklanır
-
-export function createWarmupBannerHtml() {
+// Varsayılan kapalı tek satırlık ısınma protokolü akordeonunu üretir
+function createWarmupBannerHtml() {
   const { warmupProtocol } = LIFESTYLE_AND_WARMUP;
   return `
     <details class="warmup-banner">
@@ -286,37 +112,8 @@ export function createWarmupBannerHtml() {
   `;
 }
 
-// Günlük adım hedefi, uyku ve ısınma kartlarını üretir
-export function createLifestyleGridHtml() {
-  const { dailySteps, sleep, warmupProtocol } = LIFESTYLE_AND_WARMUP;
-  return `
-    <div class="three-col-grid lifestyle-grid">
-      <article class="info-panel">
-        <span class="meal-time-badge">${lucideIcon("footprints", { size: 14 })} Günlük Aktivite</span>
-        <h3>${escapeHtml(dailySteps.title)}</h3>
-        <div class="lifestyle-target">${escapeHtml(dailySteps.target)}</div>
-        <p class="muted-text">${escapeHtml(dailySteps.description)}</p>
-      </article>
-      <article class="info-panel">
-        <span class="meal-time-badge">${lucideIcon("moon", { size: 14 })} Toparlanma</span>
-        <h3>${escapeHtml(sleep.title)}</h3>
-        <div class="lifestyle-target">${escapeHtml(sleep.target)}</div>
-        <p class="muted-text">${escapeHtml(sleep.description)}</p>
-      </article>
-      <article class="info-panel">
-        <span class="meal-time-badge">${lucideIcon("flame", { size: 14 })} Seans Başlangıcı</span>
-        <h3>${escapeHtml(warmupProtocol.title)}</h3>
-        <div class="lifestyle-target">${escapeHtml(warmupProtocol.summary)}</div>
-        <ul class="table-bullets">
-          ${warmupProtocol.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}
-        </ul>
-      </article>
-    </div>
-  `;
-}
-
-// Çift ilerleme + deload ve 3 günlük alternatif şablon panelini oluşturur
-export function createProgressionAndTemplatesHtml() {
+// Çift ilerleme, deload ve 3 günlük şablon panellerini üretir
+function createProgressionAndTemplatesHtml() {
   const templatesHtml = THREE_DAY_TEMPLATES.templates
     .map(
       (tpl) => `
@@ -346,8 +143,8 @@ export function createProgressionAndTemplatesHtml() {
         </article>
 
         <article class="info-panel">
-          <h3>${lucideIcon("calendar", { size: 18 })} Haftada 3 Gün Antrenman Alternatifi (≥2×/Hafta Frekans)</h3>
-          <p class="muted-text" style="margin-bottom:10px;">${escapeHtml(THREE_DAY_TEMPLATES.intro)}</p>
+          <h3>${lucideIcon("calendar", { size: 18 })} Haftada 3 Gün Antrenman Alternatifi</h3>
+          <p class="muted-text progression-intro">${escapeHtml(THREE_DAY_TEMPLATES.intro)}</p>
           <div class="templates-stack">${templatesHtml}</div>
         </article>
       </div>
@@ -355,9 +152,8 @@ export function createProgressionAndTemplatesHtml() {
   `;
 }
 
-// Core kataloğu veya bitiriş kardiyosu öğesini id ile getirir
-
-export function createCardioFinisherSectionHtml() {
+// Bitiriş kardiyosu bölümünü (21'ler Core alt sekmesi için) üretir
+function createCardioFinisherSectionHtml() {
   return `
     <section class="finisher-section" aria-label="Bitiriş Kardiyosu">
       <div class="finisher-section-header">
@@ -377,12 +173,96 @@ export function createCardioFinisherSectionHtml() {
   `;
 }
 
-// Seçilen antrenman günü için okunaklı ve etkileşimli tablo özeti üretir
+// Antrenman sekmesi sonu için varsayılan kapalı tek satırlık isteğe bağlı kardiyo kartı
+function createCompactCardioDetailsHtml() {
+  return `
+    <details class="cardio-finisher-accordion">
+      <summary class="warmup-banner-summary">
+        <span class="warmup-banner-head">
+          <strong>${lucideIcon("zap", { size: 15 })} Seans Sonu İsteğe Bağlı Kardiyo:</strong>
+          <span>${escapeHtml(CARDIO_FINISHER.turkishName)} (${escapeHtml(CARDIO_FINISHER.reps)})</span>
+        </span>
+        ${lucideIcon("chevron-down", { size: 15, className: "warmup-chevron" })}
+      </summary>
+      <div class="cardio-finisher-body">
+        <p class="muted-text">${escapeHtml(CARDIO_FINISHER.formCue)} ${escapeHtml(CARDIO_FINISHER.gymTip)}</p>
+        <button
+          type="button"
+          class="table-video-btn"
+          data-open-core="${escapeHtml(CARDIO_FINISHER.id)}"
+        >
+          Form &amp; Alternatifler ${lucideIcon("arrow-right", { size: 14 })}
+        </button>
+      </div>
+    </details>
+  `;
+}
 
-export function renderWorkoutDay(day) {
+// ============================================================================
+// 1. ANTRENMAN SEKMESİ
+// ============================================================================
+export function renderWorkoutTab(
+  containerEl,
+  { onSelectDay, onSelectMode, onOpenMeasurements, onDismissOnboarding } = {}
+) {
+  const targetEl = containerEl || document.getElementById("content-area");
+  if (!targetEl) return;
+
   const prefs = loadPrefs();
+  const profile = getActiveProfileTargets();
+  const mode = state.programMode || prefs.programMode || "4day";
+  const activeDays = getProgramDays(mode);
+  const currentDayId = state.activeDayId || prefs.activeDayId || activeDays[0]?.id;
+  const day = activeDays.find((d) => d.id === currentDayId) || activeDays[0];
+  if (!day) return;
+
   const progress = getDayProgressStats(day, prefs.selectedVariants);
   const isComplete = progress.totalCount > 0 && progress.doneCount === progress.totalCount;
+
+  const onboardingHtml =
+    !profile.isCustom && !prefs.onboardingDismissed
+      ? `
+      <aside class="onboarding-strip" aria-label="Profil kişiselleştirme önerisi">
+        <button type="button" class="onboarding-action-btn" data-onboarding-open>
+          ${lucideIcon("ruler", { size: 15 })}
+          <span>Kendi ölçülerini girerek kalori ve hedeflerini kişiselleştir</span>
+          ${lucideIcon("arrow-right", { size: 15 })}
+        </button>
+        <button
+          type="button"
+          class="onboarding-dismiss-btn"
+          data-onboarding-dismiss
+          aria-label="Kişiselleştirme hatırlatmasını kapat"
+          title="Kapat"
+        >
+          ${lucideIcon("x", { size: 15 })}
+        </button>
+      </aside>
+    `
+      : "";
+
+  const dayPillsHtml = activeDays
+    .map((d) => {
+      const isSelected = d.id === day.id;
+      const shortSub = SHORT_DAY_LABELS[d.id] || d.shortTitle;
+      return `
+        <button
+          type="button"
+          class="day-pill-btn ${isSelected ? "active" : ""}"
+          data-select-day="${escapeHtml(d.id)}"
+          aria-pressed="${isSelected}"
+        >
+          <span class="day-pill-title">${escapeHtml(d.tabLabel)}</span>
+          <span class="day-pill-sub">${escapeHtml(shortSub)}</span>
+        </button>
+      `;
+    })
+    .join("");
+
+  const modeOptionsHtml = COMPACT_PROGRAM_MODES.map(
+    (m) =>
+      `<option value="${escapeHtml(m.id)}" ${m.id === mode ? "selected" : ""}>${escapeHtml(m.label)}</option>`
+  ).join("");
 
   const progressStripHtml = `
     <div id="day-progress-strip" class="day-progress-strip ${isComplete ? "is-complete" : ""}" data-progress-day="${escapeHtml(day.id)}">
@@ -408,80 +288,105 @@ export function renderWorkoutDay(day) {
     </div>
   `;
 
-  const viewModeBarHtml = `
-    <div class="view-mode-bar" role="group" aria-label="Görünüm modu seçici">
-      <span class="view-mode-label">Görünüm Modu:</span>
-      <div class="view-mode-buttons">
-        <button
-          type="button"
-          class="view-mode-btn ${state.viewMode === "both" ? "active" : ""}"
-          data-view-mode="both"
+  const cardsHtml = day.exercises
+    .map((exercise) =>
+      createExerciseCardHtml(
+        exercise,
+        `${day.tabLabel} · Hareket ${exercise.order}`,
+        Number(prefs.selectedVariants?.[exercise.id] || 0)
+      )
+    )
+    .join("");
+
+  const cleanTitle = day.fullTitle.replace(/^\d+\.\s*GÜN(?:\s*\([^)]+\))?:\s*/i, "");
+
+  targetEl.innerHTML = `
+    <div class="workout-view">
+      ${onboardingHtml}
+
+      <div class="workout-control-bar">
+        <div
+          class="day-pills-group"
+          role="group"
+          aria-label="Antrenman günü seçimi"
+          style="--day-pill-cols: ${activeDays.length}"
         >
-          ${lucideIcon("clipboard-list", { size: 15 })} Tablo + Hareket Kartları
-        </button>
-        <button
-          type="button"
-          class="view-mode-btn ${state.viewMode === "table-only" ? "active" : ""}"
-          data-view-mode="table-only"
-        >
-          ${lucideIcon("trending-up", { size: 15 })} Sadece Yazılı / Tablo Özeti
-        </button>
-        <button
-          type="button"
-          class="view-mode-btn ${state.viewMode === "cards-only" ? "active" : ""}"
-          data-view-mode="cards-only"
-        >
-          ${lucideIcon("dumbbell", { size: 15 })} Sadece Hareket Kartları
-        </button>
+          ${dayPillsHtml}
+        </div>
+        <label class="plan-mode-wrap">
+          ${lucideIcon("sliders-horizontal", { size: 15 })}
+          <span class="sr-only">Haftalık antrenman planı</span>
+          <select id="program-mode-select" class="plan-mode-select" aria-label="Haftalık antrenman planı">
+            ${modeOptionsHtml}
+          </select>
+        </label>
       </div>
-    </div>
-  `;
 
-  const tableHtml =
-    state.viewMode !== "cards-only"
-      ? createDaySummaryTableHtml(day, { showDayHeader: false, showJumpBtn: false })
-      : "";
-
-  const cardsSectionHtml =
-    state.viewMode !== "table-only"
-      ? `<div class="exercises-grid">${day.exercises
-          .map((exercise) =>
-            createExerciseCardHtml(
-              exercise,
-              `${day.tabLabel} · Hareket ${exercise.order}`,
-              Number(prefs.selectedVariants?.[exercise.id] || 0)
-            )
-          )
-          .join("")}</div>`
-      : "";
-
-  const dayNumMatch = String(day.id || "").match(/(\d+)$/);
-  const dayNumLabel = String(dayNumMatch ? dayNumMatch[1] : "1").padStart(2, "0");
-
-  elements.contentArea.innerHTML = `
-    <div class="day-banner">
-      <div class="day-poster-lead">
-        <span class="day-poster-num display-type tabular" aria-hidden="true">${escapeHtml(dayNumLabel)}</span>
-        <div class="day-poster-copy">
-          <span class="day-poster-kicker">${escapeHtml(day.tabLabel)} · ARENA PROTOKOLÜ</span>
-          <h2>${escapeHtml(day.fullTitle)}</h2>
+      <header class="day-banner is-compact">
+        <div class="day-compact-copy">
+          <span class="day-poster-kicker">${escapeHtml(day.tabLabel)} · ${escapeHtml(SHORT_DAY_LABELS[day.id] || day.shortTitle)}</span>
+          <h2>${escapeHtml(cleanTitle)}</h2>
           <p>${escapeHtml(day.targetGoal)}</p>
         </div>
+        <div class="day-meta-badges is-inline">
+          <span class="meta-pill">${lucideIcon("clock", { size: 15 })} <span>${escapeHtml(day.duration)}</span></span>
+          <span class="meta-pill">${lucideIcon("dumbbell", { size: 15 })} <span>${day.exercises.length} Hareket</span></span>
+        </div>
+      </header>
+
+      ${progressStripHtml}
+      ${createWarmupBannerHtml()}
+
+      <div class="exercises-grid">
+        ${cardsHtml}
       </div>
-      <div class="day-meta-badges">
-        <span class="meta-pill">${lucideIcon("clock", { size: 16 })} <span>${escapeHtml(day.duration)}</span></span>
-        <span class="meta-pill">${lucideIcon("calendar", { size: 16 })} <span>${escapeHtml(day.scheduleNote)}</span></span>
-      </div>
+
+      ${createCompactCardioDetailsHtml()}
     </div>
-    ${createWarmupBannerHtml()}
-    ${progressStripHtml}
-    ${viewModeBarHtml}
-    ${tableHtml}
-    ${cardsSectionHtml}
-    ${createProgressionAndTemplatesHtml()}
-    ${createCardioFinisherSectionHtml()}
   `;
+
+  // Olay dinleyicilerini bağla
+  const onboardingOpenBtn = targetEl.querySelector("[data-onboarding-open]");
+  if (onboardingOpenBtn) {
+    onboardingOpenBtn.addEventListener("click", () => {
+      onOpenMeasurements?.();
+    });
+  }
+
+  const onboardingDismissBtn = targetEl.querySelector("[data-onboarding-dismiss]");
+  if (onboardingDismissBtn) {
+    onboardingDismissBtn.addEventListener("click", () => {
+      onboardingDismissBtn.closest(".onboarding-strip")?.remove();
+      if (typeof onDismissOnboarding === "function") {
+        onDismissOnboarding();
+      } else {
+        savePrefs({ onboardingDismissed: true });
+      }
+    });
+  }
+
+  targetEl.querySelectorAll("[data-select-day]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextDayId = btn.dataset.selectDay;
+      if (!nextDayId || nextDayId === day.id) return;
+      onSelectDay?.(nextDayId);
+    });
+  });
+
+  const modeSelect = targetEl.querySelector("#program-mode-select");
+  if (modeSelect) {
+    modeSelect.addEventListener("change", () => {
+      const nextMode = modeSelect.value;
+      if (nextMode && nextMode !== mode) {
+        onSelectMode?.(nextMode);
+      }
+    });
+  }
 }
+
+// ============================================================================
+// 2. BESLENME SEKMESİ
+// ============================================================================
 
 // Günlük öğün toplamlarını (antrenman veya dinlenme) hesaplar
 function sumMealTotals(meals, useRest = false) {
@@ -499,400 +404,46 @@ function sumMealTotals(meals, useRest = false) {
   );
 }
 
-// Makro toplamlarını tek satır özet metnine dönüştürür
-function formatMacroSummary(t, spaced = false) {
-  const g = spaced ? " g" : "g";
-  return `${escapeHtml(t.kcal)} kcal (P ${escapeHtml(t.protein)}${g} · K ${escapeHtml(t.carbs)}${g} · Y ${escapeHtml(t.fat)}${g})`;
-}
+// Seçili gün tipine (training | rest) göre yalnızca o günün porsiyon satırlarını döndürür
+function getMealItemsForDayType(meal, dayType) {
+  const isRest = dayType === "rest";
+  const ingredients = Array.isArray(meal.ingredients) ? meal.ingredients : [];
 
-// Özet tabloları için ortak kart ve duyarlı tablo sarmalayıcısı oluşturur
-function wrapSummaryTableCard(headers, rowsHtml, headingHtml = "") {
-  const head = headingHtml
-    ? `<div class="summary-table-header compact"><div><h3>${headingHtml}</h3></div></div>`
-    : "";
-  return `<div class="summary-table-card">${head}<div class="table-responsive"><table class="workout-summary-table"><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
-}
-
-// Tüm programın yazılı ve tablolu özetini tek sayfada render eder
-export function renderFullSummaryTab() {
-  const activeDays = getProgramDays(state.programMode);
-  const weeklyScheduleRowsHtml = activeDays
-    .map(
-      (day) => `
-      <tr>
-        <td data-label="Gün"><strong>${escapeHtml(day.tabLabel)}</strong><div class="table-alt-meta">${escapeHtml(day.shortTitle)}</div></td>
-        <td data-label="Odak Bölgeler">${escapeHtml(day.fullTitle.replace(/^\d+\.\s*GÜN(?:\s*\([^)]+\))?:\s*/i, ""))}</td>
-        <td data-label="Süre"><span class="tag-chip equipment">${escapeHtml(day.duration)}</span></td>
-        <td data-label="Takvim Notu">${escapeHtml(day.scheduleNote)}</td>
-        <td data-label="Hızlı Geçiş">
-          <button type="button" class="table-jump-btn" data-jump-day="${escapeHtml(day.id)}">
-            Gün Kartlarını Aç →
-          </button>
-        </td>
-      </tr>
-    `
-    )
-    .join("");
-
-  const allDaysTablesHtml = activeDays
-    .map((day) => createDaySummaryTableHtml(day, { showDayHeader: true, showJumpBtn: true }))
-    .join("");
-
-  const coreRowsHtml = Object.values(CORE_LIBRARY)
-    .map((core) => {
-      const altsHtml = (core.alternatives || [])
-        .map(
-          (alt, idx) => `
-          <div class="table-alt-item">
-            <button
-              type="button"
-              class="table-alt-btn"
-              data-open-core="${escapeHtml(core.id)}"
-              data-open-variant="${idx + 1}"
-            >
-              <strong>Alt ${idx + 1}:</strong> ${escapeHtml(alt.name)}
-            </button>
-            <div class="table-alt-meta">${escapeHtml(alt.turkishName)}${alt.reps ? ` · ${escapeHtml(alt.reps)}` : ""}</div>
-            ${
-              alt.whenToUse
-                ? `<div class="table-alt-when"><strong>Ne zaman:</strong> ${escapeHtml(alt.whenToUse)}</div>`
-                : ""
-            }
-          </div>
-        `
-        )
-        .join("");
-
-      return `
-        <tr>
-          <td class="col-main" data-label="Core Hareketi">
-            <div class="table-ex-name">${escapeHtml(core.name)}</div>
-            <div class="table-ex-tr">${escapeHtml(core.turkishName)}</div>
-            <div class="table-meta-row">
-              <button
-                type="button"
-                class="table-video-btn"
-                data-open-core="${escapeHtml(core.id)}"
-                data-open-variant="0"
-              >
-                Form &amp; Detay
-              </button>
-              <a
-                href="${escapeHtml(getExerciseMedia(core).sourceUrl || "https://musclewiki.com/")}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="table-video-btn"
-              >
-                Formu izle ${lucideIcon("arrow-up-right", { size: 14 })}
-              </a>
-            </div>
-          </td>
-          <td data-label="Hedef Bölge"><span class="tag-chip">${escapeHtml(core.target)}</span></td>
-          <td data-label="Tekrar / Süre"><strong>${escapeHtml(core.reps)}</strong></td>
-          <td class="col-cue" data-label="Nasıl Yapılır">
-            <div>${escapeHtml(core.formCue)}</div>
-            ${core.gymTip ? `<div class="table-alt-when"><strong>Salon İpucu:</strong> ${escapeHtml(core.gymTip)}</div>` : ""}
-          </td>
-          <td class="col-alts" data-label="Alternatifler"><div class="table-alt-list">${altsHtml}</div></td>
-        </tr>
-      `;
+  return (meal.items || [])
+    .map((line) => {
+      if (line.startsWith("Antrenman günleri: ")) {
+        return isRest ? null : line.slice("Antrenman günleri: ".length);
+      }
+      if (line.startsWith("Dinlenme günleri: ")) {
+        return isRest ? line.slice("Dinlenme günleri: ".length) : null;
+      }
+      if (line.startsWith("Antrenman: ") && line.includes(" / Dinlenme: ")) {
+        const afterTrain = line.slice("Antrenman: ".length);
+        const sepIdx = afterTrain.indexOf(" / Dinlenme: ");
+        const trainAmt = afterTrain.slice(0, sepIdx).trim();
+        const restPart = afterTrain.slice(sepIdx + " / Dinlenme: ".length).trim();
+        if (isRest) {
+          return restPart;
+        }
+        const matchedIng = ingredients.find((ing) => ing?.label && restPart.endsWith(ing.label));
+        if (matchedIng) {
+          return `${trainAmt} ${matchedIng.label}`;
+        }
+        return trainAmt;
+      }
+      return line;
     })
-    .join("");
-
-  const { summary, fastingWindows, fastedTrainingNote, morningFastRules, dailyMeals, waistRules } =
-    NUTRITION_PROTOCOL;
-  const profileTargets = getActiveProfileTargets();
-  const {
-    trainingTargetKcal,
-    restTargetKcal,
-    proteinTargetG,
-    carbsTargetG,
-    fatTargetG,
-    scaledMeals,
-  } = scaleMealPlanForProfile(dailyMeals, profileTargets);
-
-  const macroRowsHtml = [
-    [
-      "Günlük Kalori Hedefin",
-      `Antrenman: ${trainingTargetKcal} kcal · Dinlenme: ${restTargetKcal} kcal`,
-      `Profil BMR (${profileTargets.bmrKcal} kcal) ve tahmini TDEE (${profileTargets.estimatedTdeeKcal} kcal) baz alınır · Haftalık hedef: vücut ağırlığının %0,5-1'i`,
-    ],
-    [
-      "Günlük Protein",
-      `${proteinTargetG} g (2,0 g/kg)`,
-      `${profileTargets.muscleMassKg.toFixed(1)} kg kas kütleni korumaya destek olur`,
-    ],
-    [
-      "Karbonhidrat (Çiğ/Kuru Bazlı)",
-      `${carbsTargetG} g`,
-      "Antrenman günlerinde yüksek, dinlenme günlerinde kontrollü (~4 kcal/g)",
-    ],
-    ["Sağlıklı Yağlar", `${fatTargetG} g`, "Hormon dengesi ve tokluk (~9 kcal/g)"],
-    ["Sıvı Tüketimi", summary.water, "Gün boyu dengeli hidrasyon ve elektrolit desteği"],
-  ]
-    .map(
-      ([label, value, note]) => `
-      <tr>
-        <td data-label="Kalem"><strong>${escapeHtml(label)}</strong></td>
-        <td data-label="Günlük Hedef"><span class="table-macro-badge">${escapeHtml(value)}</span></td>
-        <td data-label="Amaç / Not">${escapeHtml(note)}</td>
-      </tr>
-    `
-    )
-    .join("");
-
-  const trainingSum = sumMealTotals(scaledMeals);
-  const restSum = sumMealTotals(scaledMeals, true);
-
-  const mealsRowsHtml =
-    scaledMeals
-      .map(
-        (meal) => `
-      <tr>
-        <td data-label="Saat">
-          <span class="meal-time-badge">${escapeHtml(meal.time)}</span>
-          <div class="meal-totals-chip">Antrenman: ${formatMacroSummary(meal.totals)}</div>
-          <div class="meal-totals-chip rest">Dinlenme: ${formatMacroSummary(meal.restDayTotals)}</div>
-        </td>
-        <td data-label="Öğün"><strong>${escapeHtml(meal.title)}</strong></td>
-        <td data-label="İçerik (Çiğ / Pişmiş)">
-          <ul class="table-bullets">
-            ${meal.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
-          </ul>
-        </td>
-      </tr>
-    `
-      )
-      .join("") +
-    `
-      <tr class="meals-total-row">
-        <td data-label="Günlük Toplam" colspan="3">
-          <strong>Antrenman Günü Toplamı:</strong> ${formatMacroSummary(trainingSum, true)}
-          &nbsp;|&nbsp;
-          <strong>Dinlenme Günü Toplamı:</strong> ${formatMacroSummary(restSum, true)}
-        </td>
-      </tr>
-    `;
-
-  elements.contentArea.innerHTML = `
-    <div class="summary-layout">
-      <div class="day-banner">
-        <div class="day-poster-lead">
-          <span class="day-poster-num display-type tabular" aria-hidden="true">00</span>
-          <div class="day-poster-copy">
-            <span class="day-poster-kicker">TAM MAÇ PROGRAMI · TEK SAYFA ÖZET</span>
-            <h2>Kravitz Lean &amp; Fit — Program Özeti</h2>
-            <p>
-              Kartlar arasında gezinmeden; tüm antrenman günlerini, piramit set/tekrarlarını,
-              set arası 21'ler core hareketlerini, alternatifleri ve beslenme protokolünü tek sayfada gör.
-            </p>
-          </div>
-        </div>
-        <div class="day-meta-badges">
-          <button type="button" id="print-summary-btn" class="btn-outline btn-print-summary">
-            ${lucideIcon("printer", { size: 15 })} Yazdır / PDF Kaydet
-          </button>
-        </div>
-      </div>
-
-      <!-- Mobilde ve Masaüstünde Tek Dokunuşla Bölüm Atlama Çubuğu -->
-      <div class="summary-quick-nav" role="navigation" aria-label="Özet Bölümleri Hızlı Geçiş">
-        <button type="button" class="summary-quick-chip" data-scroll-target="summary-sec-weekly">${lucideIcon("calendar", { size: 14 })} Haftalık Şema</button>
-        ${activeDays
-          .map(
-            (day) =>
-              `<button type="button" class="summary-quick-chip" data-scroll-target="summary-day-${escapeHtml(day.id)}">${escapeHtml(day.tabLabel)}</button>`
-          )
-          .join("")}
-        <button type="button" class="summary-quick-chip" data-scroll-target="summary-sec-core">${lucideIcon("flame", { size: 14 })} 21'ler Core</button>
-        <button type="button" class="summary-quick-chip" data-scroll-target="summary-sec-nutrition">${lucideIcon("utensils", { size: 14 })} Beslenme</button>
-      </div>
-
-      <!-- Bölüm 1: Sistem Özeti, Profil Hedefleri & Haftalık Şema -->
-      <section id="summary-sec-weekly" class="summary-section-block">
-        <div class="summary-section-title-row">
-          <h3>1. Sistem Özeti, Profil Hedefleri &amp; Haftalık Antrenman Şeması</h3>
-        </div>
-
-        <div class="summary-prose-grid">
-          <article class="summary-prose-card match-ticket">
-            <h4>${lucideIcon("target", { size: 16 })} Sistemin 3 Altın Kuralı (Yazılı Özet)</h4>
-            <ul class="table-bullets">
-              ${SYSTEM_PILLARS.map(
-                (p) =>
-                  `<li><strong>${escapeHtml(p.badge)} (${escapeHtml(p.title)}):</strong> ${escapeHtml(p.description)}</li>`
-              ).join("")}
-            </ul>
-          </article>
-
-          <article class="summary-prose-card match-ticket">
-            ${(() => {
-              const profile = getActiveProfileTargets();
-              const label = profile.isCustom
-                ? "Kayıtlı Profilin"
-                : "Örnek Profil (Profilim formundan özelleştir)";
-              return `
-                <h4>${lucideIcon("trending-up", { size: 16 })} Profil Başlangıç → Hedef Özeti</h4>
-                <p class="summary-prose-lead">
-                  <strong>${escapeHtml(label)}:</strong> ${escapeHtml(profile.age)} yaş ·
-                  Hedef: <strong>${escapeHtml(profile.targetStyle)}</strong>
-                </p>
-                <ul class="table-bullets">
-                  ${profile.metrics
-                    .map(
-                      (m) =>
-                        `<li><strong>${escapeHtml(m.label)}:</strong> ${escapeHtml(m.current)} → <strong>${escapeHtml(m.target)}</strong> (${escapeHtml(m.note)})</li>`
-                    )
-                    .join("")}
-                </ul>
-              `;
-            })()}
-          </article>
-        </div>
-
-        ${wrapSummaryTableCard(
-          ["Gün", "Odak Bölgeler", "Süre", "Haftalık Takvim Notu", "Hızlı Geçiş"],
-          weeklyScheduleRowsHtml,
-          `${lucideIcon("calendar", { size: 18 })} Haftalık Antrenman Günleri Şeması (3 veya 4 Gün)`
-        )}
-        ${createProgressionAndTemplatesHtml()}
-      </section>
-
-      <section class="summary-section-block">
-        <div class="summary-section-title-row">
-          <h3>2. Haftalık Antrenman Programı Tam Tablosu (${activeDays.length} Günlük Mod)</h3>
-        </div>
-        <div class="summary-tables-stack">
-          ${allDaysTablesHtml}
-        </div>
-      </section>
-
-      <section id="summary-sec-core" class="summary-section-block">
-        <div class="summary-section-title-row">
-          <h3>3. 21'ler Aktif Core &amp; Sabah Mide Vakumu Tam Tablosu</h3>
-        </div>
-        ${wrapSummaryTableCard(
-          [
-            "Core Hareketi",
-            "Hedef Bölge",
-            "Tekrar / Süre",
-            "Nasıl Yapılır (Kısa Özet)",
-            "Alternatif 1 &amp; Alternatif 2",
-          ],
-          coreRowsHtml
-        )}
-
-        <div class="summary-table-card finisher-summary-card">
-          <div class="summary-table-header compact">
-            <div>
-              <h3>${lucideIcon("zap", { size: 18 })} Bitiriş Kardiyosu (Core Listesinden Ayrı · Seans Sonu)</h3>
-              <p>${escapeHtml(CARDIO_FINISHER.turkishName)} (${escapeHtml(CARDIO_FINISHER.reps)}) — ${escapeHtml(CARDIO_FINISHER.gymTip)}</p>
-            </div>
-            <button type="button" class="table-video-btn" data-open-core="${escapeHtml(CARDIO_FINISHER.id)}">Form &amp; Alternatifler</button>
-          </div>
-        </div>
-      </section>
-
-      <section id="summary-sec-nutrition" class="summary-section-block">
-        <div class="summary-section-title-row">
-          <h3>4. Beslenme, Öğün Zamanlaması &amp; Enerji Dengesi Protokolü</h3>
-        </div>
-
-        ${wrapSummaryTableCard(
-          ["Kalem", "Günlük Hedef", "Amaç / Not"],
-          macroRowsHtml,
-          `${lucideIcon("utensils", { size: 18 })} Günlük Makro &amp; Kalori Hedef Tablosu`
-        )}
-
-        ${wrapSummaryTableCard(
-          ["Saat", "Öğün", "İçerik ve Porsiyon Özeti"],
-          mealsRowsHtml,
-          `${lucideIcon("clock", { size: 18 })} Saat Saat Günlük Öğün Tablosu`
-        )}
-
-        <div class="summary-prose-grid">
-          <article class="summary-prose-card match-ticket">
-            <h4>${lucideIcon("clock", { size: 16 })} İsteğe Bağlı Öğün Zamanlaması (Aralıklı Oruç) &amp; Sabah Notları</h4>
-            <ul class="table-bullets">
-              ${fastingWindows
-                .map(
-                  (win) =>
-                    `<li><strong>${escapeHtml(win.name)} (${escapeHtml(win.window)}):</strong> ${escapeHtml(win.description)}</li>`
-                )
-                .join("")}
-            </ul>
-            <p class="muted-text" style="margin-top:8px;">${escapeHtml(fastedTrainingNote)}</p>
-            <hr class="summary-divider" />
-            <p class="summary-prose-subhead">Açlık Penceresi Tercih Edenler İçin İçecek Notları:</p>
-            <ul class="table-bullets">
-              ${morningFastRules.map((rule) => `<li>${escapeHtml(rule)}</li>`).join("")}
-            </ul>
-          </article>
-
-          <article class="summary-prose-card match-ticket">
-            <h4>${lucideIcon("target", { size: 16 })} Vücut Kompozisyonu İçin 3 Temel Kural</h4>
-            <ul class="table-bullets">
-              ${waistRules
-                .map(
-                  (rule) =>
-                    `<li><strong>${escapeHtml(rule.title)}:</strong> ${escapeHtml(rule.text)}</li>`
-                )
-                .join("")}
-            </ul>
-          </article>
-        </div>
-      </section>
-
-      <section class="summary-section-block">
-        <div class="summary-section-title-row">
-          <h3>5. Günlük Adım Hedefi, Uyku ve Isınma Protokolü</h3>
-        </div>
-        ${createLifestyleGridHtml()}
-      </section>
-
-      ${renderSourcesSectionHtml()}
-    </div>
-  `;
+    .filter(Boolean);
 }
 
-// Core (21'ler) ve Mide Vakumu rehber sekmesini render eder
-export function renderCoreGuide(filteredItems = null) {
-  const coreEntries = filteredItems || Object.values(CORE_LIBRARY);
-  const prefs = loadPrefs();
-  const cardsHtml = coreEntries
-    .map((core) => createCoreCardHtml(core, Number(prefs.selectedVariants?.[core.id] || 0)))
-    .join("");
-
-  elements.contentArea.innerHTML = `
-    <div class="day-banner">
-      <div class="day-poster-lead">
-        <span class="day-poster-num display-type tabular" aria-hidden="true">21</span>
-        <div class="day-poster-copy">
-          <span class="day-poster-kicker">AKTİF DİNLENME · SABAH VAKUMU</span>
-          <h2>21’ler Aktif Core &amp; Mide Vakumu</h2>
-          <p>
-            Core çalışmaları bölgesel yağ eritmez (Ramirez-Campillo R. ve ark., Human Movement 2022;23, DOI: 10.5114/hm.2022.110373);
-            gövde stabilitesi, postür farkındalığı ve karın kaslarının kuvvet/hipertrofi gelişimi için uygulanır.
-          </p>
-        </div>
-      </div>
-      <div class="day-meta-badges">
-        <span class="meta-pill">${lucideIcon("target", { size: 14 })} Hedef: Gövde Stabilitesi &amp; Core Kuvveti</span>
-      </div>
-    </div>
-    <div class="core-grid">${cardsHtml}</div>
-    ${createCardioFinisherSectionHtml()}
-  `;
-}
-
-// Dairesel SVG makro ilerleme halkasını üretir (2 katmanlı ortalanmış metin ile taşma yapmaz)
+// Dairesel SVG makro ilerleme halkasını üretir (2 satırlı taşmasız merkez yerleşim)
 function createMacroGaugeSvgHtml(ratio, mainLabel, subLabel = "", toneClass = "") {
   const circumference = 182.21;
   const clamped = Math.max(0.05, Math.min(1, Number(ratio) || 0.05));
   const dashoffset = (circumference * (1 - clamped)).toFixed(1);
   return `
     <div class="macro-gauge ${escapeHtml(toneClass)}" aria-hidden="true">
-      <svg class="macro-gauge-svg" viewBox="0 0 72 72" width="66" height="66">
+      <svg class="macro-gauge-svg" viewBox="0 0 72 72" width="64" height="64">
         <circle class="macro-gauge-track" cx="36" cy="36" r="29" />
         <circle
           class="macro-gauge-fill"
@@ -928,212 +479,468 @@ function createMacroCardHtml(label, value, ratio, mainLabel, subLabel, tone, sub
   `;
 }
 
-// Beslenme ve enerji dengesi protokolü sekmesini render eder
-export function renderNutritionProtocol() {
-  const { fastingWindows, fastedTrainingNote, morningFastRules, dailyMeals, waistRules } =
+export function renderNutritionTab(containerEl, { onSelectDayType, onOpenMeasurements } = {}) {
+  const targetEl = containerEl || document.getElementById("content-area");
+  if (!targetEl) return;
+
+  const dayType = state.nutritionDayType === "rest" ? "rest" : "training";
+  const isRest = dayType === "rest";
+  const { summary, fastingWindows, fastedTrainingNote, morningFastRules, dailyMeals, waistRules } =
     NUTRITION_PROTOCOL;
+  const { dailySteps, sleep } = LIFESTYLE_AND_WARMUP;
+
   const profileTargets = getActiveProfileTargets();
-  const { trainingTargetKcal, proteinTargetG, carbsTargetG, fatTargetG, scaledMeals } =
+  const { trainingTargetKcal, restTargetKcal, proteinTargetG, scaledMeals } =
     scaleMealPlanForProfile(dailyMeals, profileTargets);
-  const trainingDayTotals = sumMealTotals(scaledMeals);
-  const restDayTotals = sumMealTotals(scaledMeals, true);
+
+  const activeTotals = sumMealTotals(scaledMeals, isRest);
+  const activeTargetKcal = isRest ? restTargetKcal : trainingTargetKcal;
 
   const kcalRatio =
     profileTargets.estimatedTdeeKcal > 0
-      ? trainingTargetKcal / profileTargets.estimatedTdeeKcal
+      ? activeTargetKcal / profileTargets.estimatedTdeeKcal
       : 0.85;
-  const proteinRatio = (proteinTargetG * 4) / trainingTargetKcal;
-  const carbsRatio = (carbsTargetG * 4) / trainingTargetKcal;
-  const fatRatio = (fatTargetG * 9) / trainingTargetKcal;
+  const totalMacroKcal = Math.max(
+    1,
+    activeTotals.protein * 4 + activeTotals.carbs * 4 + activeTotals.fat * 9
+  );
+  const proteinRatio = (activeTotals.protein * 4) / totalMacroKcal;
+  const carbsRatio = (activeTotals.carbs * 4) / totalMacroKcal;
+  const fatRatio = (activeTotals.fat * 9) / totalMacroKcal;
   const pShare = Math.round(proteinRatio * 100);
   const cShare = Math.round(carbsRatio * 100);
   const fShare = Math.max(0, 100 - pShare - cShare);
 
   const macroCardsHtml = [
     [
-      "Günlük Kalori Hedefin",
-      `${trainingTargetKcal} kcal`,
+      isRest ? "Dinlenme Kalorisi" : "Antrenman Kalorisi",
+      `${activeTargetKcal} kcal`,
       kcalRatio,
       `%${Math.round(kcalRatio * 100)}`,
       "TDEE",
       "tone-volt",
-      `Antrenman: ${escapeHtml(trainingDayTotals.kcal)} · Dinlenme: ${escapeHtml(restDayTotals.kcal)} kcal`,
+      `3 öğün toplamı: ${escapeHtml(activeTotals.kcal)} kcal · BMR ${escapeHtml(profileTargets.bmrKcal)} kcal`,
     ],
     [
-      "Günlük Protein (2,0 g/kg)",
-      `${proteinTargetG} g`,
+      "Günlük Protein",
+      `${activeTotals.protein} g`,
       proteinRatio,
       `%${pShare}`,
       "PAY",
       "tone-volt",
-      `${escapeHtml(proteinTargetG * 4)} kcal (%${pShare})`,
+      `${escapeHtml(activeTotals.protein * 4)} kcal · Hedef ~${escapeHtml(proteinTargetG)} g (2 g/kg)`,
     ],
     [
       "Karbonhidrat",
-      `${carbsTargetG} g`,
+      `${activeTotals.carbs} g`,
       carbsRatio,
       `%${cShare}`,
       "PAY",
       "tone-core",
-      `Antr: ${escapeHtml(trainingDayTotals.carbs)} g · Dinl: ${escapeHtml(restDayTotals.carbs)} g`,
+      `${escapeHtml(activeTotals.carbs * 4)} kcal · ${isRest ? "Dinlenme günü dengeli" : "Antrenman enerjisi"}`,
     ],
     [
-      "Sağlıklı Yağlar",
-      `${fatTargetG} g`,
+      "Sağlıklı Yağ",
+      `${activeTotals.fat} g`,
       fatRatio,
       `%${fShare}`,
       "PAY",
       "tone-blaze",
-      `${escapeHtml(fatTargetG * 9)} kcal (zeytinyağı, yumurta, badem)`,
-    ],
-    [
-      "Sıvı Tüketimi",
-      "3,0–3,5 L",
-      0.88,
-      "3.5L",
-      "GÜN",
-      "tone-core",
-      "+ 1-2 maden suyu · Hidrasyon &amp; mineral",
+      `${escapeHtml(activeTotals.fat * 9)} kcal · Zeytinyağı, yumurta, badem`,
     ],
   ]
     .map((args) => createMacroCardHtml(...args))
     .join("");
 
-  const macroSplitBarHtml = `
-    <div class="macro-split-panel" aria-label="Günlük Kalori Makro Dağılımı">
-      <div class="macro-split-head">
-        <span class="macro-split-title">MAKRO KALORİ DAĞILIMI (ANTRENMAN GÜNÜ)</span>
-        <div class="macro-split-legend tabular">
-          <span class="legend-item tone-volt"><i></i>Protein %${pShare} (${escapeHtml(proteinTargetG)} g)</span>
-          <span class="legend-item tone-core"><i></i>Karbonhidrat %${cShare} (${escapeHtml(carbsTargetG)} g)</span>
-          <span class="legend-item tone-blaze"><i></i>Yağ %${fShare} (${escapeHtml(fatTargetG)} g)</span>
-        </div>
-      </div>
-      <div class="macro-split-bar" aria-hidden="true">
-        <span class="split-seg tone-volt" style="flex-grow: ${pShare}"></span>
-        <span class="split-seg tone-core" style="flex-grow: ${cShare}"></span>
-        <span class="split-seg tone-blaze" style="flex-grow: ${fShare}"></span>
-      </div>
-    </div>
-  `;
-
-  elements.contentArea.innerHTML = `
-    <div class="nutrition-layout">
-      <div class="day-banner">
-        <div class="day-poster-lead">
-          <span class="day-poster-num display-type tabular" aria-hidden="true">06</span>
-          <div class="day-poster-copy">
-            <span class="day-poster-kicker">BESLENME PROTOKOLÜ · ENERJİ DENGESİ</span>
-            <h2>Kravitz Uyarlaması — Beslenme</h2>
-            <p>
-              Profil BMR değerin (${escapeHtml(profileTargets.bmrKcal)} kcal) ve günlük ~${escapeHtml(profileTargets.proteinTargetG)} g protein hedefinle
-              mevcut kas kütleni (%${escapeHtml(profileTargets.targetBodyFatPct)} hedef yağ oranı) koruyarak haftalık %0,5-%1 kilo kaybı (genel öneri) hedeflenir.
-            </p>
+  const mealsHtml = scaledMeals
+    .map((meal, idx) => {
+      const t = isRest ? meal.restDayTotals : meal.totals;
+      const items = getMealItemsForDayType(meal, dayType);
+      return `
+        <article class="info-panel meal-timeline-card ${isRest ? "is-rest-mode" : ""}">
+          <div class="meal-timeline-head">
+            <span class="meal-time-display display-type tabular">${escapeHtml(meal.time)}</span>
+            <span class="meal-time-kicker">ÖĞÜN ${String(idx + 1).padStart(2, "0")}</span>
           </div>
+          <h3>${escapeHtml(meal.title)}</h3>
+          <div class="meal-macro-single tabular">
+            <strong>${escapeHtml(t.kcal)} kcal</strong>
+            <span>P ${escapeHtml(t.protein)} g</span>
+            <span>K ${escapeHtml(t.carbs)} g</span>
+            <span>Y ${escapeHtml(t.fat)} g</span>
+          </div>
+          <ul>
+            ${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+          </ul>
+        </article>
+      `;
+    })
+    .join("");
+
+  const profileOriginText = profileTargets.isCustom
+    ? `Kayıtlı ölçülerine (${profileTargets.weightKg.toFixed(1)} kg · BMR ${profileTargets.bmrKcal} kcal) göre uyarlandı.`
+    : `Örnek profile (${profileTargets.weightKg.toFixed(0)} kg · BMR ${profileTargets.bmrKcal} kcal) göre gösteriliyor.`;
+
+  targetEl.innerHTML = `
+    <div class="nutrition-layout">
+      <header class="section-top-bar">
+        <div class="section-top-copy">
+          <span class="day-poster-kicker">BESLENME PROTOKOLÜ</span>
+          <h2>Günlük Kalori &amp; Öğün Planı</h2>
+          <p class="muted-text">${escapeHtml(profileOriginText)}</p>
         </div>
-        <div class="day-meta-badges">
-          <span class="meta-pill">${lucideIcon("target", { size: 14 })} Kişisel Kalori Hedefi: ${escapeHtml(profileTargets.targetCalories)} kcal</span>
-          <span class="meta-pill">${lucideIcon("trending-down", { size: 14 })} Ölçekli Öğün Planı: ${escapeHtml(trainingDayTotals.kcal)} / ${escapeHtml(restDayTotals.kcal)} kcal</span>
+        <button type="button" class="section-action-btn" data-open-measurements>
+          ${lucideIcon("ruler", { size: 15 })}
+          <span>Ölçülerini Güncelle</span>
+          ${lucideIcon("arrow-right", { size: 14 })}
+        </button>
+      </header>
+
+      <div class="nutrition-switch-row">
+        <div class="segmented-control" role="group" aria-label="Beslenme gün tipi seçimi">
+          <button
+            type="button"
+            class="segmented-btn ${!isRest ? "active" : ""}"
+            data-nutrition-day="training"
+            aria-pressed="${!isRest}"
+          >
+            ${lucideIcon("dumbbell", { size: 15 })}
+            <span>Antrenman Günü</span>
+          </button>
+          <button
+            type="button"
+            class="segmented-btn ${isRest ? "active" : ""}"
+            data-nutrition-day="rest"
+            aria-pressed="${isRest}"
+          >
+            ${lucideIcon("moon", { size: 15 })}
+            <span>Dinlenme Günü</span>
+          </button>
+        </div>
+
+        <div class="hydration-chip">
+          ${lucideIcon("activity", { size: 15 })}
+          <span><strong>Sıvı:</strong> ${escapeHtml(summary.water)}</span>
         </div>
       </div>
 
-      <div class="macro-grid">
+      <div class="macro-grid is-four">
         ${macroCardsHtml}
       </div>
 
-      ${macroSplitBarHtml}
-
-      <div class="two-col-grid">
-        <article class="info-panel">
-          <h3>${lucideIcon("clock", { size: 18 })} İsteğe Bağlı Öğün Zamanlaması (Aralıklı Oruç)</h3>
-          ${fastingWindows
-            .map(
-              (win) => `
-            <div class="fasting-window-box">
-              <strong>${escapeHtml(win.name)}</strong>
-              <div class="fasting-window-time">${escapeHtml(win.window)}</div>
-              <p>${escapeHtml(win.description)}</p>
-            </div>
-          `
-            )
-            .join("")}
-          <p class="muted-text" style="margin-top:10px;">${escapeHtml(fastedTrainingNote)}</p>
-        </article>
-
-        <article class="info-panel">
-          <h3>${lucideIcon("coffee", { size: 18 })} Sabah Saatleri &amp; İçecek Rehberi</h3>
-          <ul>
-            ${morningFastRules.map((rule) => `<li>${escapeHtml(rule)}</li>`).join("")}
-          </ul>
-        </article>
-      </div>
-
-      <div class="daily-totals-bar">
-        <div class="daily-total-pill">
-          <strong>${lucideIcon("dumbbell", { size: 15 })} Antrenman Günü Toplamı:</strong>
-          <span>${escapeHtml(trainingDayTotals.kcal)} kcal · P ${escapeHtml(trainingDayTotals.protein)} g · K ${escapeHtml(trainingDayTotals.carbs)} g · Y ${escapeHtml(trainingDayTotals.fat)} g</span>
+      <div class="macro-split-panel" aria-label="Günlük Kalori Makro Dağılımı">
+        <div class="macro-split-head">
+          <span class="macro-split-title">MAKRO DAĞILIMI · ${isRest ? "DİNLENME GÜNÜ" : "ANTRENMAN GÜNÜ"}</span>
+          <div class="macro-split-legend tabular">
+            <span class="legend-item tone-volt"><i></i>Protein %${pShare} (${escapeHtml(activeTotals.protein)} g)</span>
+            <span class="legend-item tone-core"><i></i>Karbonhidrat %${cShare} (${escapeHtml(activeTotals.carbs)} g)</span>
+            <span class="legend-item tone-blaze"><i></i>Yağ %${fShare} (${escapeHtml(activeTotals.fat)} g)</span>
+          </div>
         </div>
-        <div class="daily-total-pill is-rest">
-          <strong>${lucideIcon("moon", { size: 15 })} Dinlenme Günü Toplamı:</strong>
-          <span>${escapeHtml(restDayTotals.kcal)} kcal · P ${escapeHtml(restDayTotals.protein)} g · K ${escapeHtml(restDayTotals.carbs)} g · Y ${escapeHtml(restDayTotals.fat)} g</span>
+        <div class="macro-split-bar" aria-hidden="true">
+          <span class="split-seg tone-volt" style="flex-grow: ${pShare}"></span>
+          <span class="split-seg tone-core" style="flex-grow: ${cShare}"></span>
+          <span class="split-seg tone-blaze" style="flex-grow: ${fShare}"></span>
         </div>
       </div>
 
-      <div class="nutrition-timeline">
-        ${scaledMeals
-          .map(
-            (meal, idx) => `
-          <article class="info-panel meal-timeline-card">
-            <div class="meal-timeline-head">
-              <span class="meal-time-display display-type tabular">${escapeHtml(meal.time)}</span>
-              <span class="meal-time-kicker">ÖĞÜN ${String(idx + 1).padStart(2, "0")}</span>
+      <section aria-label="Günlük 3 Öğün Planı">
+        <div class="nutrition-timeline">
+          ${mealsHtml}
+        </div>
+      </section>
+
+      <section class="guide-accordions-stack" aria-label="Ek Beslenme ve Yaşam Tarzı Rehberleri">
+        <details class="guide-accordion">
+          <summary class="guide-accordion-summary">
+            <span class="guide-accordion-title">${lucideIcon("clock", { size: 16 })} İsteğe Bağlı Öğün Zamanlaması (Aralıklı Oruç)</span>
+            ${lucideIcon("chevron-down", { size: 16, className: "accordion-chevron" })}
+          </summary>
+          <div class="guide-accordion-body">
+            <div class="two-col-grid">
+              ${fastingWindows
+                .map(
+                  (win) => `
+                <div class="fasting-window-box">
+                  <strong>${escapeHtml(win.name)}</strong>
+                  <div class="fasting-window-time">${escapeHtml(win.window)}</div>
+                  <p>${escapeHtml(stripInlineCitation(win.description))} <a href="#kaynaklar" class="pillar-source-link" data-open-sources>Kaynak ↗</a></p>
+                </div>
+              `
+                )
+                .join("")}
             </div>
-            <h3>${escapeHtml(meal.title)}</h3>
-            <div class="meal-macros-summary">
-              <div class="meal-macro-line"><strong>Antrenman:</strong> ${formatMacroSummary(meal.totals)}</div>
-              <div class="meal-macro-line rest"><strong>Dinlenme:</strong> ${formatMacroSummary(meal.restDayTotals)}</div>
-            </div>
-            <ul>
-              ${meal.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+            <p class="muted-text accordion-footnote">${escapeHtml(fastedTrainingNote)}</p>
+          </div>
+        </details>
+
+        <details class="guide-accordion">
+          <summary class="guide-accordion-summary">
+            <span class="guide-accordion-title">${lucideIcon("coffee", { size: 16 })} Sabah İçecekleri &amp; Açlık Penceresi Notları</span>
+            ${lucideIcon("chevron-down", { size: 16, className: "accordion-chevron" })}
+          </summary>
+          <div class="guide-accordion-body">
+            <ul class="table-bullets">
+              ${morningFastRules.map((rule) => `<li>${escapeHtml(rule)}</li>`).join("")}
             </ul>
-          </article>
-        `
-          )
-          .join("")}
+          </div>
+        </details>
+
+        <details class="guide-accordion">
+          <summary class="guide-accordion-summary">
+            <span class="guide-accordion-title">${lucideIcon("target", { size: 16 })} Vücut Kompozisyonu İçin 3 Bel Kuralı</span>
+            ${lucideIcon("chevron-down", { size: 16, className: "accordion-chevron" })}
+          </summary>
+          <div class="guide-accordion-body">
+            <div class="three-col-grid">
+              ${waistRules
+                .map(
+                  (rule) => `
+                <div class="accordion-subcard">
+                  <strong>${escapeHtml(rule.title)}</strong>
+                  <p class="muted-text">${escapeHtml(stripInlineCitation(rule.text))} <a href="#kaynaklar" class="pillar-source-link" data-open-sources>Kaynak ↗</a></p>
+                </div>
+              `
+                )
+                .join("")}
+            </div>
+          </div>
+        </details>
+
+        <details class="guide-accordion">
+          <summary class="guide-accordion-summary">
+            <span class="guide-accordion-title">${lucideIcon("footprints", { size: 16 })} Günlük Adım &amp; Uyku Hedefi</span>
+            ${lucideIcon("chevron-down", { size: 16, className: "accordion-chevron" })}
+          </summary>
+          <div class="guide-accordion-body">
+            <div class="two-col-grid">
+              <div class="accordion-subcard">
+                <span class="meal-time-badge">${lucideIcon("footprints", { size: 14 })} ${escapeHtml(dailySteps.title)}</span>
+                <div class="lifestyle-target">${escapeHtml(dailySteps.target)}</div>
+                <p class="muted-text">${escapeHtml(dailySteps.description)}</p>
+              </div>
+              <div class="accordion-subcard">
+                <span class="meal-time-badge">${lucideIcon("moon", { size: 14 })} ${escapeHtml(sleep.title)}</span>
+                <div class="lifestyle-target">${escapeHtml(sleep.target)}</div>
+                <p class="muted-text">${escapeHtml(sleep.description)}</p>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
+  `;
+
+  // Olay dinleyicilerini bağla
+  targetEl.querySelectorAll("[data-nutrition-day]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextType = btn.dataset.nutritionDay;
+      if (!nextType || nextType === dayType) return;
+      onSelectDayType?.(nextType);
+    });
+  });
+
+  const openMeasurementsBtn = targetEl.querySelector("[data-open-measurements]");
+  if (openMeasurementsBtn) {
+    openMeasurementsBtn.addEventListener("click", () => {
+      onOpenMeasurements?.();
+    });
+  }
+}
+
+// ============================================================================
+// 3. REHBER SEKMESİ (Özet Tablo · 21'ler Core · Kurallar & Kaynaklar · Hareket Ara)
+// ============================================================================
+
+// Türkçe karakter duyarlı eşleştirme yardımcısı
+function findVariantIndexTr(item, kind, query) {
+  const normalizedStd = query.trim().toLowerCase();
+  const stdHit = findMatchingVariantIndex(item, kind, normalizedStd);
+  if (stdHit !== -1) return stdHit;
+
+  const normalizedTr = query.trim().toLocaleLowerCase("tr");
+  const variants = getExerciseVariants(item, kind);
+  for (const variant of variants) {
+    const searchable = [
+      variant.name,
+      variant.turkishName,
+      variant.primaryTag,
+      variant.secondaryTag,
+      variant.whenToUse,
+    ]
+      .join(" ")
+      .toLocaleLowerCase("tr");
+    if (searchable.includes(normalizedTr)) {
+      return variant.index;
+    }
+  }
+  return -1;
+}
+
+// Rehber -> Özet Tablo alt sekmesi HTML'ini üretir
+function buildGuideSummaryHtml() {
+  const activeDays = getProgramDays(state.programMode || loadPrefs().programMode || "4day");
+
+  const weeklyScheduleRowsHtml = activeDays
+    .map(
+      (day) => `
+      <tr>
+        <td data-label="Gün"><strong>${escapeHtml(day.tabLabel)}</strong><div class="table-alt-meta">${escapeHtml(SHORT_DAY_LABELS[day.id] || day.shortTitle)}</div></td>
+        <td data-label="Odak Bölgeler">${escapeHtml(day.fullTitle.replace(/^\d+\.\s*GÜN(?:\s*\([^)]+\))?:\s*/i, ""))}</td>
+        <td data-label="Süre"><span class="tag-chip equipment">${escapeHtml(day.duration)}</span></td>
+        <td data-label="Takvim Notu">${escapeHtml(day.scheduleNote)}</td>
+        <td data-label="Hızlı Geçiş">
+          <button type="button" class="table-jump-btn" data-jump-day="${escapeHtml(day.id)}">
+            Güne Git ${lucideIcon("arrow-right", { size: 14 })}
+          </button>
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+
+  const allDaysTablesHtml = activeDays
+    .map((day) => createDaySummaryTableHtml(day, { showDayHeader: true, showJumpBtn: true }))
+    .join("");
+
+  return `
+    <div class="summary-layout">
+      <header class="section-top-bar">
+        <div class="section-top-copy">
+          <span class="day-poster-kicker">HAFTALIK ÖZET TABLO · ${activeDays.length} GÜNLÜK MOD</span>
+          <h2>Tüm Program Tek Bakışta</h2>
+          <p class="muted-text">Tüm günleri, piramit setlerini, set arası core eşleşmelerini ve alternatifleri tek ekranda gör veya yazdır.</p>
+        </div>
+        <button type="button" id="print-summary-btn" class="section-action-btn btn-print-summary">
+          ${lucideIcon("printer", { size: 15 })}
+          <span>Yazdır / PDF Kaydet</span>
+        </button>
+      </header>
+
+      <div class="summary-table-card">
+        <div class="summary-table-header compact">
+          <div>
+            <h3>${lucideIcon("calendar", { size: 18 })} Haftalık Antrenman Şeması</h3>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="workout-summary-table">
+            <thead>
+              <tr>
+                <th>Gün</th>
+                <th>Odak Bölgeler</th>
+                <th>Süre</th>
+                <th>Takvim Notu</th>
+                <th>Geçiş</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${weeklyScheduleRowsHtml}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <div class="three-col-grid">
-        ${waistRules
-          .map(
-            (rule) => `
-          <article class="info-panel">
-            <h3>${lucideIcon("target", { size: 18 })} ${escapeHtml(rule.title)}</h3>
-            <p class="muted-text">${escapeHtml(rule.text)}</p>
-          </article>
-        `
-          )
-          .join("")}
+      <div class="summary-tables-stack">
+        ${allDaysTablesHtml}
       </div>
+    </div>
+  `;
+}
 
-      ${createLifestyleGridHtml()}
+// Rehber -> 21'ler Core alt sekmesi HTML'ini üretir
+function buildGuideCoreHtml() {
+  const prefs = loadPrefs();
+  const cardsHtml = Object.values(CORE_LIBRARY)
+    .map((core) => createCoreCardHtml(core, Number(prefs.selectedVariants?.[core.id] || 0)))
+    .join("");
 
+  return `
+    <div class="guide-subpanel">
+      <header class="section-top-bar">
+        <div class="section-top-copy">
+          <span class="day-poster-kicker">AKTİF DİNLENME · SABAH VAKUMU</span>
+          <h2>21'ler Aktif Core &amp; Mide Vakumu</h2>
+          <p class="muted-text">
+            Core çalışmaları bölgesel yağ eritmez; gövde stabilitesi, postür farkındalığı ve karın kaslarının kuvvet gelişimi için uygulanır.
+            <a href="#kaynaklar" class="pillar-source-link" data-open-sources>Kaynak ↗</a>
+          </p>
+        </div>
+      </header>
+
+      <div class="core-grid">${cardsHtml}</div>
+      ${createCardioFinisherSectionHtml()}
+    </div>
+  `;
+}
+
+// Rehber -> Kurallar & Kaynaklar alt sekmesi HTML'ini üretir
+function buildGuideRulesHtml() {
+  const pillarsHtml = SYSTEM_PILLARS.map((pillar, idx) => {
+    const numLabel = String(idx + 1).padStart(2, "0");
+    return `
+      <article class="pillar-card">
+        <div class="pillar-card-head">
+          <span class="pillar-badge">${escapeHtml(pillar.badge)}</span>
+          <span class="pillar-index display-type tabular" aria-hidden="true">${numLabel}</span>
+        </div>
+        <h3>${escapeHtml(pillar.title)}</h3>
+        <p>${escapeHtml(pillar.description)} <a href="#kaynaklar" class="pillar-source-link" data-open-sources>Kaynak ↗</a></p>
+      </article>
+    `;
+  }).join("");
+
+  return `
+    <div class="guide-subpanel">
+      <header class="section-top-bar">
+        <div class="section-top-copy">
+          <span class="day-poster-kicker">SİSTEM PRENSİPLERİ &amp; BİLİMSEL TEMEL</span>
+          <h2>Kurallar, İlerleme &amp; Kaynaklar</h2>
+          <p class="muted-text">Programın 3 temel prensibi, ağırlık artırma kuralı, 3 günlük alternatif şablonlar ve kaynak listesi.</p>
+        </div>
+      </header>
+
+      <section aria-label="Sistemin 3 temel kuralı">
+        <div class="guide-pillars-grid">${pillarsHtml}</div>
+      </section>
+
+      ${createProgressionAndTemplatesHtml()}
       ${renderSourcesSectionHtml()}
     </div>
   `;
 }
 
-// Arama kutusuna göre ana ve alternatif hareketler arasında eşleşen ilk varyant indeksini bulur
+// Arama sonuçlarının iç HTML'ini üretir
+function buildSearchResultsInnerHtml(query) {
+  const trimmed = String(query || "").trim();
+  if (!trimmed) {
+    return `
+      <div class="search-empty-guide">
+        <p class="muted-text">Aramak istediğin hareketi yaz veya aşağıdaki kas gruplarından birine dokun:</p>
+        <div class="quick-search-chips is-large" role="group" aria-label="Popüler kas grupları">
+          ${QUICK_SEARCH_CHIPS.map(
+            (chip) => `
+            <button type="button" class="quick-chip-btn" data-quick-search="${escapeHtml(chip)}">
+              ${lucideIcon("search", { size: 14 })}
+              <span>${escapeHtml(chip)}</span>
+            </button>
+          `
+          ).join("")}
+        </div>
+      </div>
+    `;
+  }
 
-export function renderSearchResults(query) {
-  const normalized = query.trim().toLowerCase();
+  const normalizedTr = trimmed.toLocaleLowerCase("tr");
   const prefs = loadPrefs();
+  const mode = state.programMode || prefs.programMode || "4day";
   const matchedExercises = [];
 
-  getProgramDays(state.programMode).forEach((day) => {
+  getProgramDays(mode).forEach((day) => {
     day.exercises.forEach((ex) => {
-      const restText = (ex.coreRestLabel || "").toLowerCase();
-      let variantIdx = findMatchingVariantIndex(ex, "exercise", normalized);
-      if (variantIdx === -1 && restText.includes(normalized)) {
+      const restText = (ex.coreRestLabel || "").toLocaleLowerCase("tr");
+      let variantIdx = findVariantIndexTr(ex, "exercise", trimmed);
+      if (variantIdx === -1 && restText.includes(normalizedTr)) {
         variantIdx = Number(prefs.selectedVariants?.[ex.id] || 0);
       } else if (variantIdx === 0 && prefs.selectedVariants?.[ex.id]) {
         variantIdx = Number(prefs.selectedVariants[ex.id]);
@@ -1150,20 +957,19 @@ export function renderSearchResults(query) {
 
   const matchedCore = [];
   [...Object.values(CORE_LIBRARY), CARDIO_FINISHER].forEach((core) => {
-    const variantIdx = findMatchingVariantIndex(core, "core", normalized);
+    const variantIdx = findVariantIndexTr(core, "core", trimmed);
     if (variantIdx !== -1) {
       matchedCore.push({ core, initialVariantIndex: variantIdx });
     }
   });
 
   if (matchedExercises.length === 0 && matchedCore.length === 0) {
-    elements.contentArea.innerHTML = `
+    return `
       <div class="empty-state">
-        <h3>"${escapeHtml(query)}" için hareket bulunamadı</h3>
-        <p>Örnek aramalar: Biceps, Arnold, Omuz, Sırt, Hack Squat, Dead Bug, Plank</p>
+        <h3>"${escapeHtml(trimmed)}" için hareket bulunamadı</h3>
+        <p>Örnek aramalar: Göğüs, Sırt, Omuz, Bacak, Karın, Kol, Dead Bug, Plank</p>
       </div>
     `;
-    return;
   }
 
   const exercisesHtml = matchedExercises
@@ -1179,8 +985,8 @@ export function renderSearchResults(query) {
   const coreSectionHtml =
     matchedCore.length > 0
       ? `
-      <div style="margin-top: 26px;">
-        <h3 class="search-subhead display-type">Eşleşen Core (21'ler) ve Alternatif Hareketler</h3>
+      <div class="search-core-group">
+        <h3 class="search-subhead display-type">Eşleşen Core (21'ler) Hareketleri</h3>
         <div class="core-grid">
           ${matchedCore
             .map(({ core, initialVariantIndex }) => createCoreCardHtml(core, initialVariantIndex))
@@ -1190,20 +996,211 @@ export function renderSearchResults(query) {
     `
       : "";
 
-  elements.contentArea.innerHTML = `
-    <div class="day-banner">
-      <div class="day-poster-lead">
-        <span class="day-poster-num display-type tabular" aria-hidden="true">${String(matchedExercises.length + matchedCore.length).padStart(2, "0")}</span>
-        <div class="day-poster-copy">
-          <span class="day-poster-kicker">ARAMA SONUÇLARI</span>
-          <h2>Arama: "${escapeHtml(query)}"</h2>
-          <p>${matchedExercises.length} ana/alternatif hareket ve ${matchedCore.length} core hareketi bulundu.</p>
-        </div>
-      </div>
+  return `
+    <div class="search-results-meta">
+      <strong>"${escapeHtml(trimmed)}"</strong> için ${matchedExercises.length} hareket ve ${matchedCore.length} core eşleşti.
     </div>
     ${exercisesHtml ? `<div class="exercises-grid">${exercisesHtml}</div>` : ""}
     ${coreSectionHtml}
   `;
 }
 
-// Kart üzerindeki aktif varyantı (Ana Hareket veya Alt 1 / Alt 2) kart DOM'una uygular
+// Rehber -> Hareket Ara alt sekmesi HTML'ini üretir
+function buildGuideSearchHtml() {
+  const currentQuery = String(state.searchQuery || "");
+  const hasQuery = currentQuery.trim().length > 0;
+
+  return `
+    <div class="guide-subpanel">
+      <div class="guide-search-panel">
+        <label class="sr-only" for="exercise-search">Hareket, kas grubu veya ekipman ara</label>
+        <div class="guide-search-box">
+          ${lucideIcon("search", { size: 18, className: "guide-search-icon" })}
+          <input
+            type="search"
+            id="exercise-search"
+            class="guide-search-input"
+            value="${escapeHtml(currentQuery)}"
+            placeholder="Hareket, kas grubu veya ekipman ara (örn. Göğüs, RDL, Plank)..."
+            autocomplete="off"
+          />
+          <button
+            type="button"
+            id="clear-search-btn"
+            class="guide-search-clear"
+            aria-label="Aramayı temizle"
+            ${hasQuery ? "" : "hidden"}
+          >
+            ${lucideIcon("x", { size: 16 })}
+          </button>
+        </div>
+
+        ${
+          hasQuery
+            ? `
+          <div class="quick-search-chips" role="group" aria-label="Hızlı kas grubu filtreleri">
+            ${QUICK_SEARCH_CHIPS.map(
+              (chip) => `
+              <button
+                type="button"
+                class="quick-chip-btn ${currentQuery.trim().toLocaleLowerCase("tr") === chip.toLocaleLowerCase("tr") ? "active" : ""}"
+                data-quick-search="${escapeHtml(chip)}"
+              >
+                ${escapeHtml(chip)}
+              </button>
+            `
+            ).join("")}
+          </div>
+        `
+            : ""
+        }
+      </div>
+
+      <div id="guide-search-results" class="guide-search-results">
+        ${buildSearchResultsInnerHtml(currentQuery)}
+      </div>
+    </div>
+  `;
+}
+
+export function renderGuideTab(
+  containerEl,
+  { onSelectSubTab, onSearchInput, onClearSearch, onJumpToDay } = {}
+) {
+  const targetEl = containerEl || document.getElementById("content-area");
+  if (!targetEl) return;
+
+  const activeEl = document.activeElement;
+  const wasSearchFocused = activeEl && activeEl.id === "exercise-search";
+  const prevSelStart = wasSearchFocused ? activeEl.selectionStart : null;
+  const prevSelEnd = wasSearchFocused ? activeEl.selectionEnd : null;
+
+  const activeSubTab = ["summary", "core", "rules", "search"].includes(state.guideSubTab)
+    ? state.guideSubTab
+    : "summary";
+
+  const subTabsHtml = GUIDE_SUBTABS.map((tab) => {
+    const isActive = tab.id === activeSubTab;
+    return `
+      <button
+        type="button"
+        role="tab"
+        class="guide-subtab-btn ${isActive ? "active" : ""}"
+        data-guide-subtab="${escapeHtml(tab.id)}"
+        aria-selected="${isActive}"
+      >
+        ${lucideIcon(tab.icon, { size: 15 })}
+        <span>${escapeHtml(tab.label)}</span>
+      </button>
+    `;
+  }).join("");
+
+  let panelHtml = "";
+  if (activeSubTab === "core") {
+    panelHtml = buildGuideCoreHtml();
+  } else if (activeSubTab === "rules") {
+    panelHtml = buildGuideRulesHtml();
+  } else if (activeSubTab === "search") {
+    panelHtml = buildGuideSearchHtml();
+  } else {
+    panelHtml = buildGuideSummaryHtml();
+  }
+
+  targetEl.innerHTML = `
+    <div class="guide-layout">
+      <nav class="guide-subtabs" role="tablist" aria-label="Rehber alt sekmeleri">
+        ${subTabsHtml}
+      </nav>
+      <div class="guide-panel-body">
+        ${panelHtml}
+      </div>
+    </div>
+  `;
+
+  // Alt sekme geçişleri
+  targetEl.querySelectorAll("[data-guide-subtab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextSub = btn.dataset.guideSubtab;
+      if (!nextSub || nextSub === activeSubTab) return;
+      onSelectSubTab?.(nextSub);
+    });
+  });
+
+  // Özet tablosundaki "Güne Git →" butonları
+  if (typeof onJumpToDay === "function") {
+    targetEl.querySelectorAll("[data-jump-day]").forEach((btn) => {
+      btn.addEventListener("click", (event) => {
+        event.stopImmediatePropagation();
+        onJumpToDay(btn.dataset.jumpDay);
+      });
+    });
+  }
+
+  // Yazdır / PDF Kaydet butonu
+  const printBtn = targetEl.querySelector("#print-summary-btn");
+  if (printBtn) {
+    printBtn.addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      window.print();
+    });
+  }
+
+  // Hareket Ara etkileşimleri
+  if (activeSubTab === "search") {
+    const searchInput = targetEl.querySelector("#exercise-search");
+    const clearBtn = targetEl.querySelector("#clear-search-btn");
+    const resultsEl = targetEl.querySelector("#guide-search-results");
+
+    if (searchInput) {
+      if (wasSearchFocused) {
+        searchInput.focus({ preventScroll: true });
+        if (typeof prevSelStart === "number" && typeof prevSelEnd === "number") {
+          try {
+            searchInput.setSelectionRange(prevSelStart, prevSelEnd);
+          } catch {
+            // Tarayıcı search input seçimini desteklemiyorsa yoksay
+          }
+        }
+      }
+
+      searchInput.addEventListener("input", () => {
+        const val = searchInput.value;
+        if (clearBtn) clearBtn.hidden = val.length === 0;
+        if (typeof onSearchInput === "function") {
+          onSearchInput(val);
+        } else {
+          state.searchQuery = val;
+          if (resultsEl) resultsEl.innerHTML = buildSearchResultsInnerHtml(val);
+        }
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        if (searchInput) searchInput.value = "";
+        clearBtn.hidden = true;
+        if (typeof onClearSearch === "function") {
+          onClearSearch();
+        } else {
+          state.searchQuery = "";
+          if (resultsEl) resultsEl.innerHTML = buildSearchResultsInnerHtml("");
+        }
+        targetEl.querySelector("#exercise-search")?.focus();
+      });
+    }
+
+    targetEl.querySelectorAll("[data-quick-search]").forEach((chipBtn) => {
+      chipBtn.addEventListener("click", () => {
+        const term = chipBtn.dataset.quickSearch || "";
+        if (searchInput) searchInput.value = term;
+        if (clearBtn) clearBtn.hidden = term.length === 0;
+        if (typeof onSearchInput === "function") {
+          onSearchInput(term);
+        } else {
+          state.searchQuery = term;
+          if (resultsEl) resultsEl.innerHTML = buildSearchResultsInnerHtml(term);
+        }
+      });
+    });
+  }
+}
